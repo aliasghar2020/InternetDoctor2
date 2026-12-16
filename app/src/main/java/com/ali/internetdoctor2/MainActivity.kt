@@ -22,6 +22,10 @@ class MainActivity : AppCompatActivity() {
         btnCheck = findViewById(R.id.btnCheck)
         tvStatus = findViewById(R.id.tvStatus)
 
+        // 1. اجرای بررسی اینترنت به محض باز شدن برنامه
+        checkInternetConnection()
+
+        // 2. تنظیم کلیک برای دکمه
         btnCheck.setOnClickListener {
             checkInternetConnection()
         }
@@ -33,12 +37,15 @@ class MainActivity : AppCompatActivity() {
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         
-        return when {
+        val isConnected = when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> true
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> true
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> true
             else -> false
         }
+
+        updateUI(isConnected)
+        return isConnected
     }
 
     private fun updateUI(isConnected: Boolean) {
