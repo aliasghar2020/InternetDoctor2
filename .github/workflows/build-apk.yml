@@ -3,8 +3,6 @@ name: Build APK
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -12,24 +10,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
+    - uses: actions/checkout@v4
+    
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
         java-version: '17'
         distribution: 'temurin'
-
-    - name: Setup Gradle
-      uses: gradle/gradle-build-action@v2
-
-    - name: Build with Gradle (بدون نیاز به wrapper)
+    
+    - name: Install Gradle
+      run: |
+        wget https://services.gradle.org/distributions/gradle-8.2-bin.zip
+        unzip gradle-8.2-bin.zip
+        export PATH=$PATH:$PWD/gradle-8.2/bin
+    
+    - name: Build APK
       run: gradle assembleDebug --no-daemon
-
+    
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
-        name: InternetDoctor2-APK
+        name: app-debug
         path: app/build/outputs/apk/debug/app-debug.apk
-        retention-days: 30
