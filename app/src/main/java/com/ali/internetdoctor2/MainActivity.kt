@@ -18,7 +18,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // اتصال ویوها به کد
+        // اتصال دکمه و متن به کد
         btnCheck = findViewById(R.id.btnCheck)
         tvStatus = findViewById(R.id.tvStatus)
 
@@ -30,7 +30,6 @@ class MainActivity : AppCompatActivity() {
     private fun checkInternetConnection(): Boolean {
         val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         
-        // بررسی شبکه فعال
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         
@@ -46,11 +45,11 @@ class MainActivity : AppCompatActivity() {
         if (isConnected) {
             tvStatus.text = "وضعیت: ✅ متصل به اینترنت"
             tvStatus.setTextColor(resources.getColor(android.R.color.holo_green_dark, null))
-            Toast.makeText(this, "اتصال برقرار است", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "اینترنت وصل است", Toast.LENGTH_SHORT).show()
         } else {
             tvStatus.text = "وضعیت: ❌ بدون اینترنت"
             tvStatus.setTextColor(resources.getColor(android.R.color.holo_red_dark, null))
-            Toast.makeText(this, "لطفاً اتصال اینترنت خود را بررسی کنید", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "لطفاً اینترنت خود را چک کنید", Toast.LENGTH_SHORT).show()
         }
     }
 }
