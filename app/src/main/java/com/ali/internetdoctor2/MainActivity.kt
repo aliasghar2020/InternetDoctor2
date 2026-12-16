@@ -22,10 +22,10 @@ class MainActivity : AppCompatActivity() {
         btnCheck = findViewById(R.id.btnCheck)
         tvStatus = findViewById(R.id.tvStatus)
 
-        // 1. اجرای بررسی اینترنت به محض باز شدن برنامه
+        // ✅ مهم: بررسی اینترنت به محض باز شدن برنامه
         checkInternetConnection()
 
-        // 2. تنظیم کلیک برای دکمه
+        // تنظیم دکمه برای بررسی دستی
         btnCheck.setOnClickListener {
             checkInternetConnection()
         }
@@ -44,7 +44,9 @@ class MainActivity : AppCompatActivity() {
             else -> false
         }
 
+        // ✅ فراخوانی تابع نمایش وضعیت
         updateUI(isConnected)
+        
         return isConnected
     }
 
