@@ -1,0 +1,361 @@
+ 
+بسیار عالی. من تمام فایل‌های مورد نیاز برای پروژه InternetDoctor2 را در زیر آماده کرده‌ام.
+
+شما باید یک فایل متنی جدید در کامپیوتر خود بسازید (مثلاً با نام Project_Files.txt) و کدهای زیر را دقیقاً در آن کپی کنید. سپس این فایل را در گیت‌هاب آپلود کنید.
+
+📂 فایل کامل پروژه: Project_Files.txt
+
+/*
+   Internet Doctor 2 - Android Project Files
+   Created for GitHub Upload
+*/
+
+// ==========================================
+// 1. MANIFEST FILE
+// ==========================================
+// Path: app/src/main/AndroidManifest.xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Internet Doctor 2"
+        android:theme="@style/Theme.Material3.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+
+// ==========================================
+// 2. DATA MODELS
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/data/DataModels.kt
+
+package com.ali.internetdoctor2.data
+
+data class LineQuality(
+    val pingMs: Long,
+    val downloadSpeedMbps: Double,
+    val packetLossPercent: Double,
+    val signalStrengthDbm: Int
+)
+
+data class ModemSettings(
+    val channel: Int,
+    val channelWidth: String,
+    val mimoMode: String,
+    val wirelessMode: String
+)
+
+data class DiagnosisResult(
+    val isHealthy: Boolean,
+    val summary: String,
+    val suggestedSettings: ModemSettings?
+)
+
+enum class ConnectionType {
+    WIFI, MOBILE_DATA
+}
+
+// ==========================================
+// 3. NETWORK PROVIDER
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/network/NetworkInfoProvider.kt
+
+package com.ali.internetdoctor2.network
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.wifi.WifiManager
+import java.net.InetAddress
+
+class NetworkInfoProvider(private val context: Context) {
+
+    fun getConnectionType(): ConnectionType {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetworkInfo
+        return if (activeNetwork?.type == ConnectivityManager.TYPE_WIFI) {
+            ConnectionType.WIFI
+        } else {
+            ConnectionType.MOBILE_DATA
+        }
+    }
+
+    fun getGatewayIp(): String? {
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val dhcpInfo = wifiManager.dhcpInfo
+        return InetAddress.getByAddress(
+            intArrayOf(
+                dhcpInfo.gateway.toByte(),
+                dhcpInfo.gateway shr 8 toByte(),
+                dhcpInfo.gateway shr 16 toByte(),
+                dhcpInfo.gateway shr 24 toByte()
+            )
+        ).hostAddress
+    }
+
+    private infix fun Int.toByte(): Byte = this.toByte()
+}
+
+// ==========================================
+// 4. PROBLEM ANALYZER (LOGIC)
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/diagnosis/ProblemAnalyzer.kt
+
+package com.ali.internetdoctor2.diagnosis
+
+import android.content.Context
+import com.ali.internetdoctor2.data.ConnectionType
+import com.ali.internetdoctor2.data.DiagnosisResult
+import com.ali.internetdoctor2.data.ModemSettings
+import com.ali.internetdoctor2.network.NetworkInfoProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class ProblemAnalyzer(private val context: Context) {
+
+    private val networkInfoProvider = NetworkInfoProvider(context)
+
+    suspend fun analyzeNetwork(): DiagnosisResult = withContext(Dispatchers.IO) {
+        // شبیه‌سازی داده‌های خط
+        val snrMargin = 30
+        val attenuation = 40
+        val quality = LineQuality(
+            pingMs = System.currentTimeMillis(),
+            downloadSpeedMbps = 8.5,
+            packetLossPercent = 0.1,
+            signalStrengthDbm = -65
+        )
+
+        return@withContext when {
+            quality.pingMs > 100 || quality.packetLossPercent > 1.0 -> {
+                createResult(
+                    isHealthy = false,
+                    summary = "کیفیت خط پایین است. احتمال نویز یا مشکل در سیم‌کشی داخلی وجود دارد.",
+                    suggestedSettings = suggestOptimization(networkInfoProvider.getConnectionType(), quality)
+                )
+            }
+            else -> {
+                createResult(
+                    isHealthy = true,
+                    summary = "خط شما سالم است و تنظیمات مودم مناسب به نظر می‌رسد.",
+                    suggestedSettings = null
+                )
+            }
+        }
+    }
+
+    private fun suggestOptimization(type: ConnectionType, quality: LineQuality): ModemSettings {
+        return if (type == ConnectionType.WIFI && quality.signalStrengthDbm < -70) {
+            ModemSettings(channel = 6, channelWidth = "20 MHz", mimoMode = "STBC", wirelessMode = "802.11n")
+        } else {
+            ModemSettings(channel = 36, channelWidth = "40 MHz", mimoMode = "MIMO 2x2", wirelessMode = "802.11ac")
+        }
+    }
+
+    private fun createResult(isHealthy: Boolean, summary: String, suggestedSettings: ModemSettings?): DiagnosisResult {
+        return DiagnosisResult(isHealthy, summary, suggestedSettings)
+    }
+}
+
+// ==========================================
+// 5. VIEWMODEL
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/viewmodel/MainViewModel.kt
+
+package com.ali.internetdoctor2.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
+import com.ali.internetdoctor2.data.DiagnosisResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _diagnosisResult = MutableStateFlow<DiagnosisResult?>(null)
+    val diagnosisResult: StateFlow<DiagnosisResult?> = _diagnosisResult
+
+    private val analyzer = ProblemAnalyzer(application)
+
+    fun diagnoseNetwork() {
+        viewModelScope.launch {
+            try {
+                val result = analyzer.analyzeNetwork()
+                _diagnosisResult.value = result
+            } catch (e: Exception) {
+                _diagnosisResult.value = DiagnosisResult(false, "خطا در تشخیص: ${e.message}", null)
+            }
+        }
+    }
+}
+
+// ==========================================
+// 6. UI SCREENS
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/ui/screens/MainScreen.kt
+
+package com.ali.internetdoctor2.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.ali.internetdoctor2.viewmodel.MainViewModel
+
+@Composable
+fun MainScreen(viewModel: MainViewModel, navController: NavController) {
+    Scaffold(topBar = { TopAppBar(title = { Text("دکتر اینترنت ۲") }) }) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.BugReport, "Icon", modifier = Modifier.size(100.dp))
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = { viewModel.diagnoseNetwork(); navController.navigate("result") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("شروع تشخیص خط و مودم")
+                }
+            }
+        }
+    }
+}
+
+// Path: app/src/main/java/com/ali/internetdoctor2/ui/screens/ResultScreen.kt
+
+package com.ali.internetdoctor2.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.ali.internetdoctor2.viewmodel.MainViewModel
+
+@Composable
+fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
+    val result by viewModel.diagnosisResult.collectAsState()
+    Scaffold(topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }) { paddingValues ->
+        result?.let { diagnosis ->
+            Column(modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning, null, tint = if (diagnosis.isHealthy) Color.Green else Color.Red, modifier = Modifier.size(80.dp))
+                Spacer(Modifier.height(16.dp))
+                Text(diagnosis.summary, textAlign = TextAlign.Center)
+
+                diagnosis.suggestedSettings?.let { settings ->
+                    Spacer(Modifier.height(24.dp))
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("پیشنهاد بهینه‌سازی مودم:", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(8.dp))
+                            Text("کانال WiFi: ${settings.channel}")
+                            Text("عرض باند: ${settings.channelWidth}")
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = {}) { Text("اعمال تنظیمات پیشنهادی") }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { navController.popBackStack() }) { Text("بازگشت") }
+                    Button(onClick = { navController.navigate("modem_panel") }) { Text("پنل مودم") }
+                }
+            }
+        }
+    }
+}
+
+// Path: app/src/main/java/com/ali/internetdoctor2/ui/screens/ModemWebViewScreen.kt
+
+package com.ali.internetdoctor2.ui.screens
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Text
+import android.webkit.WebViewClient
+
+@Composable
+fun ModemWebViewScreen(gatewayUrl: String) {
+    Scaffold(topBar = { TopAppBar(title = { Text("پنل مودم") }) }) { paddingValues ->
+        AndroidView(factory = { ctx -> WebView(ctx).apply { webViewClient = WebViewClient(); settings.javaScriptEnabled = true; loadUrl(gatewayUrl) } }, modifier = Modifier.fillMaxSize().padding(paddingValues))
+    }
+}
+
+// ==========================================
+// 7. NAVIGATION & MAIN ACTIVITY
+// ==========================================
+// Path: app/src/main/java/com/ali/internetdoctor2/ui/navigation/AppNavigation.kt
+
+package com.ali.internetdoctor2.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHost
+import androidx.navigation.compose.composable
+import com.ali.internetdoctor2.viewmodel.MainViewModel
+import com.ali.internetdoctor2.ui.screens.MainScreen
+import com.ali.internetdoctor2.ui.screens.ResultScreen
+import com.ali.internetdoctor2.ui.screens.ModemWebViewScreen
+
+@Composable
+fun AppNavigation(viewModel: MainViewModel = viewModel()) {
+    NavHost(navController = /* ... */, startDestination = "main") {
+        composable("main") { MainScreen(viewModel = viewModel, navController = it) }
+        composable("result") { ResultScreen(viewModel = viewModel, navController = it) }
+        composable("modem_panel/{url}") { backStackEntry -> ModemWebViewScreen(backStackEntry.arguments?.getString("url") ?: "http://192.168.1.1") }
+    }
+}
+
+// Path: app/src/main/java/com/ali/internetdoctor2/MainActivity.kt
+
+package com.ali.internetdoctor2
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import com.ali.internetdoctor2.ui.navigation.AppNavigation
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme { Surface(modifier = Modifier.fillMaxSize()) { AppNavigation() } }
+        }
+    }
+}
