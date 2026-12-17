@@ -7,7 +7,8 @@ data class LineQuality(
     val pingMs: Long,
     val downloadSpeedMbps: Double,
     val packetLossPercent: Double,
-    val signalStrengthDbm: Int
+    val signalStrengthDbm: Int,
+    val jitterMs: Long = 0
 )
 
 data class ModemSettings(
@@ -29,10 +30,12 @@ enum class ConnectionType {
     WIFI, MOBILE_DATA
 }
 
-enum class TestServer(val displayName: String, val host: String) {
-    GOOGLE_DNS("Google DNS (8.8.8.8)", "8.8.8.8"),
-    CLOUDFLARE("Cloudflare (1.1.1.1)", "1.1.1.1"),
-    IRAN_SERVER("سرور ایران (4.2.2.4)", "4.2.2.4")
+enum class TestServer(val displayName: String, val host: String, val country: String, val distanceKm: Int) {
+    GOOGLE_DNS("Google DNS", "8.8.8.8", "آمریکا", 11000),
+    CLOUDFLARE("Cloudflare", "1.1.1.1", "آمریکا", 11000),
+    IRAN_SERVER("سرور ایران", "4.2.2.4", "ایران", 50),
+    TELECOM_IR("مخابرات ایران", "192.168.1.1", "ایران", 100),
+    CLOUDFLARE_EU("Cloudflare EU", "1.1.1.1", "اروپا", 4000)
 }
 
 @Serializable
@@ -42,6 +45,7 @@ data class HistoryItem(
     val downloadSpeed: Double,
     val packetLoss: Double,
     val signalDbm: Int,
+    val jitterMs: Long,
     val isHealthy: Boolean,
     val timestamp: Long
 )
