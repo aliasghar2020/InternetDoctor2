@@ -1,17 +1,24 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
+import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -19,6 +26,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -27,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ModemWebViewScreen(gatewayUrl: String) {
+    val context = LocalContext.current
     var showLoginDialog by remember { mutableStateOf(false) }
     var authHandler by remember { mutableStateOf<HttpAuthHandler?>(null) }
     var authHost by remember { mutableStateOf("مودم") }
@@ -35,7 +45,6 @@ fun ModemWebViewScreen(gatewayUrl: String) {
     var authFailed by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    // ✅ لیست رمزهای رایج مودم‌های ایرانی
     val commonCredentials = listOf(
         "admin" to "admin",
         "admin" to "1234",
@@ -43,10 +52,7 @@ fun ModemWebViewScreen(gatewayUrl: String) {
         "admin" to "12345",
         "root" to "admin",
         "root" to "root",
-        "user" to "user",
-        "admin" to "irancell",
-        "admin" to "mci",
-        "admin" to "tn"
+        "user" to "user"
     )
 
     Scaffold(
@@ -54,7 +60,14 @@ fun ModemWebViewScreen(gatewayUrl: String) {
             TopAppBar(
                 title = { Text("پنل مودم") },
                 actions = {
-                    // ✅ دکمه پاک کردن کش (حل مشکل ۳)
+                    // ✅ دکمه باز کردن در مرورگر (راه‌حل جایگزین)
+                    IconButton(onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
+                        context.startActivity(intent)
+                    }) {
+                        Icon(Icons.Default.OpenInBrowser, "باز کردن در مرورگر")
+                    }
+                    // ✅ دکمه پاک کردن کش
                     IconButton(onClick = {
                         CookieManager.getInstance().removeAllCookies(null)
                         webViewRef?.clearCache(true)
@@ -66,7 +79,7 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                     }) {
                         Icon(Icons.Default.Delete, "پاک کردن کش")
                     }
-                    // ✅ دکمه تلاش مجدد (حل مشکل ۳)
+                    // ✅ دکمه تلاش مجدد
                     IconButton(onClick = {
                         authFailed = false
                         loadError = null
@@ -88,15 +101,24 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                 factory = { ctx ->
                     WebView(ctx).apply {
                         webViewClient = object : WebViewClient() {
-                            // ✅ حل مشکل ۱: نمایش لودینگ
                             override fun onPageStarted(
                                 view: WebView?, url: String?, favicon: Bitmap?
                             ) {
                                 isLoading = true
+                                loadError = null
                             }
 
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 isLoading = false
+                            }
+
+                            // ✅ مدیریت SSL errors (حل مشکل صفحه سفید)
+                            override fun onReceivedSslError(
+                                view: WebView?,
+                                handler: SslErrorHandler?,
+                                error: android.net.http.SslError?
+                            ) {
+                                handler?.proceed() // ادامه با وجود SSL error
                             }
 
                             override fun onReceivedError(
@@ -106,7 +128,9 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                             ) {
                                 isLoading = false
                                 loadError = "❌ خطا در اتصال به مودم\n" +
-                                        "اطمینان حاصل کنید به وای‌فای مودم متصل هستید"
+                                        "• اطمینان حاصل کنید به وای‌فای مودم متصل هستید\n" +
+                                        "• آدرس مودم را بررسی کنید\n" +
+                                        "• یا از دکمه 'باز کردن در مرورگر' استفاده کنید"
                             }
 
                             override fun onReceivedHttpAuthRequest(
@@ -125,6 +149,9 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                         settings.domStorageEnabled = true
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
+                        settings.setSupportZoom(true)
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
                         loadUrl(gatewayUrl)
                         webViewRef = this
                     }
@@ -137,7 +164,11 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(16.dp))
+                        Text("در حال بارگذاری پنل مودم...")
+                    }
                 }
             }
 
@@ -152,11 +183,24 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                             containerColor = MaterialTheme.colorScheme.errorContainer
                         )
                     ) {
-                        Text(
-                            error,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                error,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
+                                    context.startActivity(intent)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.OpenInBrowser, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("باز کردن در مرورگر Chrome")
+                            }
+                        }
                     }
                 }
             }
@@ -169,7 +213,6 @@ fun ModemWebViewScreen(gatewayUrl: String) {
             failedAttempt = authFailed,
             commonCredentials = commonCredentials,
             onLogin = { username, password ->
-                // ✅ حل مشکل ۳: ذخیره credentials
                 webViewRef?.setHttpAuthUsernamePassword(
                     authHost, "admin", username, password
                 )
@@ -205,14 +248,12 @@ fun LoginDialog(
 ) {
     var username by remember { mutableStateOf("admin") }
     var password by remember { mutableStateOf("") }
-    // ✅ حل مشکل ۴: دکمه نمایش رمز
     var passwordVisible by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("ورود به پنل مودم") },
         text = {
-            // ✅ حل مشکل ۲: fillMaxWidth + scroll
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -249,9 +290,10 @@ fun LoginDialog(
                     onValueChange = { username = it },
                     label = { Text("نام کاربری") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth() // ✅ اصلاح شد
+                    modifier = Modifier.fillMaxWidth()
                 )
 
+                // ✅ فیلد رمز با دکمه چشم واضح
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
@@ -260,20 +302,31 @@ fun LoginDialog(
                     visualTransformation = if (passwordVisible)
                         VisualTransformation.None
                     else
-                        PasswordVisualTransformation(), // ✅ ستاره‌ای
+                        PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        // ✅ دکمه چشم با پس‌زمینه و آیکون بزرگتر
+                        Box(
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { passwordVisible = !passwordVisible }
+                                .padding(8.dp)
+                        ) {
                             Icon(
-                                if (passwordVisible) Icons.Default.VisibilityOff
-                                else Icons.Default.Visibility, // ✅ دکمه 👁️
-                                contentDescription = if (passwordVisible) "مخفی" else "نمایش"
+                                imageVector = if (passwordVisible) 
+                                    Icons.Default.VisibilityOff 
+                                else 
+                                    Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "مخفی کردن رمز" else "نمایش رمز",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth() // ✅ اصلاح شد
+                    modifier = Modifier.fillMaxWidth()
                 )
 
-                // ✅ چیپ‌های رمزهای رایج (حل مشکل ۳)
                 Text(
                     "⚡ ورود سریع با رمزهای رایج:",
                     style = MaterialTheme.typography.labelLarge
