@@ -98,7 +98,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, shareText)
                             }
-                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری نتایج"))
+                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
