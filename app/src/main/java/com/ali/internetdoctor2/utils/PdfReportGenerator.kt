@@ -52,25 +52,21 @@ object PdfReportGenerator {
             val margin = 40f
             val lineHeight = 25f
 
-            // عنوان
             val title = if (language == "fa") "گزارش تست اینترنت" else "Internet Test Report"
             canvas.drawText(title, margin, yPosition, titlePaint)
             yPosition += 40f
 
-            // تاریخ
             val dateFormat = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale(language))
             val dateText = if (language == "fa") "تاریخ: ${dateFormat.format(Date())}" else "Date: ${dateFormat.format(Date())}"
             canvas.drawText(dateText, margin, yPosition, paint)
             yPosition += 40f
 
-            // خط جداکننده
             canvas.drawLine(margin, yPosition, 555f, yPosition, Paint().apply {
                 color = Color.GRAY
                 strokeWidth = 2f
             })
             yPosition += 30f
 
-            // نتایج تست فعلی
             val currentTestTitle = if (language == "fa") "نتایج تست فعلی:" else "Current Test Results:"
             canvas.drawText(currentTestTitle, margin, yPosition, headerPaint)
             yPosition += 30f
@@ -104,7 +100,6 @@ object PdfReportGenerator {
 
             yPosition += 20f
 
-            // وضعیت سلامت
             val statusTitle = if (language == "fa") "Status:" else "Status:"
             val statusText = if (language == "fa") {
                 if (result.isHealthy) "✅ سالم" else "⚠️ مشکل detected"
@@ -114,7 +109,6 @@ object PdfReportGenerator {
             canvas.drawText("$statusTitle $statusText", margin, yPosition, paint)
             yPosition += 40f
 
-            // خلاصه
             val summaryTitle = if (language == "fa") "Summary:" else "Summary:"
             canvas.drawText(summaryTitle, margin, yPosition, headerPaint)
             yPosition += 25f
@@ -127,7 +121,6 @@ object PdfReportGenerator {
 
             yPosition += 30f
 
-            // تاریخچه (۵ تست آخر)
             if (history.isNotEmpty()) {
                 val historyTitle = if (language == "fa") "History (Last 5):" else "History (Last 5):"
                 canvas.drawText(historyTitle, margin, yPosition, headerPaint)
@@ -141,9 +134,8 @@ object PdfReportGenerator {
                 }
             }
 
-            // فوتر
             yPosition = 800f
-            val footerText = "Internet Doctor 2 - Network Test Report"
+            val footerText = "Internet Doctor - Network Test Report"
             val footerPaint = Paint().apply {
                 color = Color.GRAY
                 textSize = 10f
@@ -153,7 +145,6 @@ object PdfReportGenerator {
 
             pdfDocument.finishPage(page)
 
-            // ✅ ذخیره در cacheDir (بدون نیاز به مجوز)
             val cacheDir = context.cacheDir
             val fileName = "InternetDoctor_Report_${System.currentTimeMillis()}.pdf"
             val file = File(cacheDir, fileName)
@@ -167,7 +158,6 @@ object PdfReportGenerator {
         }
     }
 
-    // ✅ متد جدید برای اشتراک‌گذاری PDF
     fun sharePdf(context: Context, file: File) {
         try {
             val uri = FileProvider.getUriForFile(
@@ -182,7 +172,6 @@ object PdfReportGenerator {
             }
             context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری PDF"))
         } catch (e: Exception) {
-            // اگر FileProvider کار نکرد، از روش ساده‌تر استفاده کن
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(
                     android.net.Uri.fromFile(file),
