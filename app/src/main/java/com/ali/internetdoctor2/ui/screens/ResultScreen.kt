@@ -1,17 +1,20 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -21,6 +24,7 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 @Composable
 fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val result by viewModel.diagnosisResult.collectAsState()
+    val context = LocalContext.current
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { visible = true }
@@ -76,6 +80,33 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                         }
                     }
 
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = {
+                            val shareText = buildString {
+                                append("نتایج تست اینترنت:\n\n")
+                                append(diagnosis.summary)
+                                diagnosis.suggestedSettings?.let {
+                                    append("\n\nپیشنهاد مودم:\n")
+                                    append("کانال: ${it.channel}\n")
+                                    append("عرض باند: ${it.channelWidth}\n")
+                                    append("MIMO: ${it.mimoMode}\n")
+                                    append("حالت: ${it.wirelessMode}")
+                                }
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری نتایج"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Share, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("اشتراک‌گذاری نتایج")
+                    }
+
                     Spacer(Modifier.weight(1f))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -86,7 +117,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                             modifier = Modifier.weight(1f)
                         ) { Text("بازگشت") }
                         Button(
-                            onClick = { navController.navigate("modem_panel/http://192.168.1.1") },
+                            onClick = { navController.navigate("modem_list") },
                             modifier = Modifier.weight(1f)
                         ) { Text("پنل مودم") }
                     }
