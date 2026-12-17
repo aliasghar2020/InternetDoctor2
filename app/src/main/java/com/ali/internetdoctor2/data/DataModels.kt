@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 data class LineQuality(
     val pingMs: Long,
     val downloadSpeedMbps: Double,
+    val uploadSpeedMbps: Double,
     val packetLossPercent: Double,
     val signalStrengthDbm: Int,
     val jitterMs: Long = 0
@@ -43,6 +44,7 @@ data class HistoryItem(
     val id: Long,
     val pingMs: Long,
     val downloadSpeed: Double,
+    val uploadSpeed: Double,
     val packetLoss: Double,
     val signalDbm: Int,
     val jitterMs: Long,
