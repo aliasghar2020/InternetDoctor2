@@ -8,6 +8,7 @@ import com.ali.internetdoctor2.data.HistoryItem
 import com.ali.internetdoctor2.data.HistoryRepository
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
+import com.ali.internetdoctor2.service.NetworkMonitorService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -26,8 +27,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isAnalyzing = MutableStateFlow(false)
     val isAnalyzing: StateFlow<Boolean> = _isAnalyzing
 
+    private val _isMonitoring = MutableStateFlow(false)
+    val isMonitoring: StateFlow<Boolean> = _isMonitoring
+
     private val analyzer = ProblemAnalyzer(application)
     private val historyRepository = HistoryRepository(application)
+    private val app = application
 
     init {
         loadHistory()
@@ -70,6 +75,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 downloadSpeed = quality.downloadSpeedMbps,
                 packetLoss = quality.packetLossPercent,
                 signalDbm = quality.signalStrengthDbm,
+                jitterMs = quality.jitterMs,
                 isHealthy = result.isHealthy,
                 timestamp = result.timestamp
             )
@@ -80,6 +86,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearHistory() {
         viewModelScope.launch {
             historyRepository.clearHistory()
+        }
+    }
+
+    fun toggleMonitoring() {
+        if (_isMonitoring.value) {
+            NetworkMonitorService.stop(app)
+            _isMonitoring.value = false
+        } else {
+            NetworkMonitorService.start(app)
+            _isMonitoring.value = true
         }
     }
 }
