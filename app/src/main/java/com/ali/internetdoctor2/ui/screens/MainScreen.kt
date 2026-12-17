@@ -27,7 +27,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("دکتر اینترنت ۲") },
+                title = { Text("دکتر اینترنت") },
                 actions = {
                     IconButton(onClick = { navController.navigate("advanced") }) {
                         Icon(Icons.Default.Info, "تست‌های پیشرفته")
