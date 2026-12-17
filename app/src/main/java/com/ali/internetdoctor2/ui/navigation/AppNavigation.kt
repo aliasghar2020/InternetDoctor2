@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -32,10 +33,15 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             ModemListScreen(navController = navController)
         }
         composable("modem_panel/{url}") { backStackEntry ->
-            val url = backStackEntry.arguments?.getString("url") ?: "http://192.168.1.1"
-            ModemWebViewScreen(gatewayUrl = url)
+            // ✅ اصلاح: decode کردن URL دریافتی
+            val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
+            val decodedUrl = if (encodedUrl.isNotEmpty()) {
+                Uri.decode(encodedUrl)
+            } else {
+                "http://192.168.1.1"
+            }
+            ModemWebViewScreen(gatewayUrl = decodedUrl)
         }
-        // ➕ مسیر جدید برای صفحه راهنما
         composable("guide") {
             GuideScreen(navController = navController)
         }
