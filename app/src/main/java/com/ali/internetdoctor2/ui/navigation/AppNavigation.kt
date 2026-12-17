@@ -1,6 +1,9 @@
 package com.ali.internetdoctor2.ui.navigation
 
-import android.net.Uri
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -14,35 +17,58 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main") {
-        composable("main") {
+        composable(
+            "main",
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() }
+        ) {
             MainScreen(viewModel = viewModel, navController = navController)
         }
-        composable("result") {
+        composable(
+            "result",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ResultScreen(viewModel = viewModel, navController = navController)
         }
-        composable("history") {
+        composable(
+            "history",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             HistoryScreen(viewModel = viewModel, navController = navController)
         }
-        composable("chart") {
+        composable(
+            "chart",
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() }
+        ) {
             ChartScreen(viewModel = viewModel, navController = navController)
         }
-        composable("server_map") {
+        composable(
+            "server_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ServerMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable("modem_list") {
+        composable(
+            "modem_list",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ModemListScreen(navController = navController)
         }
         composable("modem_panel/{url}") { backStackEntry ->
-            // ✅ اصلاح: decode کردن URL دریافتی
             val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
-            val decodedUrl = if (encodedUrl.isNotEmpty()) {
-                Uri.decode(encodedUrl)
-            } else {
-                "http://192.168.1.1"
-            }
+            val decodedUrl = android.net.Uri.decode(encodedUrl).ifEmpty { "http://192.168.1.1" }
             ModemWebViewScreen(gatewayUrl = decodedUrl)
         }
-        composable("guide") {
+        composable(
+            "guide",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             GuideScreen(navController = navController)
         }
     }
