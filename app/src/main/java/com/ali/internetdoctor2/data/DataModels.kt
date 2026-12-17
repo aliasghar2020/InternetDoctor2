@@ -17,9 +17,26 @@ data class ModemSettings(
 data class DiagnosisResult(
     val isHealthy: Boolean,
     val summary: String,
-    val suggestedSettings: ModemSettings?
+    val quality: LineQuality?,
+    val suggestedSettings: ModemSettings?,
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 enum class ConnectionType {
     WIFI, MOBILE_DATA
 }
+
+enum class TestServer(val displayName: String, val host: String) {
+    GOOGLE_DNS("Google DNS (8.8.8.8)", "8.8.8.8"),
+    CLOUDFLARE("Cloudflare (1.1.1.1)", "1.1.1.1"),
+    IRAN_SERVER("سرور ایران (4.2.2.4)", "4.2.2.4")
+}
+
+data class HistoryItem(
+    val id: Long,
+    val pingMs: Long,
+    val packetLoss: Double,
+    val signalDbm: Int,
+    val isHealthy: Boolean,
+    val timestamp: Long
+)
