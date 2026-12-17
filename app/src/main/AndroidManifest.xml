@@ -9,7 +9,8 @@
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:label="Internet Doctor 2"
-        android:theme="@style/Theme.InternetDoctor">
+        android:theme="@style/Theme.InternetDoctor"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true">
