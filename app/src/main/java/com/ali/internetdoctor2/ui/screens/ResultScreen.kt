@@ -36,7 +36,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
 
     LaunchedEffect(Unit) { visible = true }
 
-    // ✅ پیام موفقیت/خطای PDF
     LaunchedEffect(pdfMessage) {
         pdfMessage?.let {
             Toast.makeText(context, it, Toast.LENGTH_LONG).show()
@@ -44,7 +43,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
         }
     }
 
-    // ✅ اشتراک‌گذاری خودکار PDF
     LaunchedEffect(pdfFile) {
         pdfFile?.let { file ->
             PdfReportGenerator.sharePdf(context, file)
