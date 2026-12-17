@@ -29,6 +29,10 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             TopAppBar(
                 title = { Text("دکتر اینترنت ۲") },
                 actions = {
+                    // ➕ دکمه جدید راهنما
+                    IconButton(onClick = { navController.navigate("guide") }) {
+                        Icon(Icons.Default.HelpOutline, "راهنما")
+                    }
                     IconButton(onClick = { navController.navigate("chart") }) {
                         Icon(Icons.Default.ShowChart, "نمودار")
                     }
