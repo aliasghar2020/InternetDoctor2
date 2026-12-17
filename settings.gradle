@@ -1,16 +1,26 @@
 pluginManagement {
     repositories {
+        // اولویت با مخازن پایدار
         google()
         mavenCentral()
+        // مخزن آینه‌ای برای مواقع اضطراری
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
         gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
+        // مخازن آینه‌ای
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
     }
 }
+
 rootProject.name = "InternetDoctor2"
 include ':app'
