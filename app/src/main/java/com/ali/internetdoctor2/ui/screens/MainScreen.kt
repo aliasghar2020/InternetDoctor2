@@ -29,22 +29,31 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             TopAppBar(
                 title = { Text("دکتر اینترنت") },
                 actions = {
+                    // ✅ آیکون بهینه‌ساز مودم (جدید)
+                    IconButton(onClick = { navController.navigate("modem_optimizer") }) {
+                        Icon(Icons.Default.Settings, "بهینه‌ساز مودم")
+                    }
                     // ✅ آیکون حالت گیمر
                     IconButton(onClick = { navController.navigate("gamer") }) {
                         Icon(Icons.Default.SportsEsports, "حالت گیمر")
                     }
+                    // ✅ آیکون تست‌های پیشرفته
                     IconButton(onClick = { navController.navigate("advanced") }) {
                         Icon(Icons.Default.Info, "تست‌های پیشرفته")
                     }
+                    // ✅ آیکون راهنما
                     IconButton(onClick = { navController.navigate("guide") }) {
                         Icon(Icons.Default.HelpOutline, "راهنما")
                     }
+                    // ✅ آیکون نمودار
                     IconButton(onClick = { navController.navigate("chart") }) {
                         Icon(Icons.Default.ShowChart, "نمودار")
                     }
+                    // ✅ آیکون تاریخچه
                     IconButton(onClick = { navController.navigate("history") }) {
                         Icon(Icons.Default.History, "تاریخچه")
                     }
+                    // ✅ آیکون سرورها
                     IconButton(onClick = { navController.navigate("server_map") }) {
                         Icon(Icons.Default.LocationOn, "سرورها")
                     }
