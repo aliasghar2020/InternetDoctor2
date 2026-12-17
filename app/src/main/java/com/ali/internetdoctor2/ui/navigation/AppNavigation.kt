@@ -5,11 +5,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.ali.internetdoctor2.ui.screens.HistoryScreen
-import com.ali.internetdoctor2.ui.screens.MainScreen
-import com.ali.internetdoctor2.ui.screens.ModemListScreen
-import com.ali.internetdoctor2.ui.screens.ModemWebViewScreen
-import com.ali.internetdoctor2.ui.screens.ResultScreen
+import com.ali.internetdoctor2.ui.screens.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
 @Composable
@@ -25,6 +21,12 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         }
         composable("history") {
             HistoryScreen(viewModel = viewModel, navController = navController)
+        }
+        composable("chart") {
+            ChartScreen(viewModel = viewModel, navController = navController)
+        }
+        composable("server_map") {
+            ServerMapScreen(viewModel = viewModel, navController = navController)
         }
         composable("modem_list") {
             ModemListScreen(navController = navController)
