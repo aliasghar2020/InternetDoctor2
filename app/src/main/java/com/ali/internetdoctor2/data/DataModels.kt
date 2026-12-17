@@ -1,5 +1,8 @@
 package com.ali.internetdoctor2.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class LineQuality(
     val pingMs: Long,
     val downloadSpeedMbps: Double,
@@ -32,11 +35,18 @@ enum class TestServer(val displayName: String, val host: String) {
     IRAN_SERVER("سرور ایران (4.2.2.4)", "4.2.2.4")
 }
 
+@Serializable
 data class HistoryItem(
     val id: Long,
     val pingMs: Long,
+    val downloadSpeed: Double,
     val packetLoss: Double,
     val signalDbm: Int,
     val isHealthy: Boolean,
     val timestamp: Long
+)
+
+data class ModemIp(
+    val name: String,
+    val ip: String
 )
