@@ -45,10 +45,7 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    "هنوز تستی انجام نشده است",
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                Text("هنوز تستی انجام نشده است")
             }
         } else {
             LazyColumn(
@@ -80,11 +77,11 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                             Spacer(Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "پینگ: ${item.pingMs} ms | سرعت: ${item.downloadSpeed} Mbps",
+                                    "پینگ: ${item.pingMs} ms | جیتر: ${item.jitterMs} ms",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    "افت: ${item.packetLoss}% | سیگنال: ${item.signalDbm} dBm",
+                                    "سرعت: ${item.downloadSpeed} Mbps | افت: ${item.packetLoss}%",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
