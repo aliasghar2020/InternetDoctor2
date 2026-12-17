@@ -8,9 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,23 +16,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainViewModel, navController: NavController) {
-    val selectedServer by viewModel.selectedServer.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
-    var showServerDialog by remember { mutableStateOf(false) }
+    val isMonitoring by viewModel.isMonitoring.collectAsState()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("دکتر اینترنت ۲") },
                 actions = {
+                    IconButton(onClick = { navController.navigate("chart") }) {
+                        Icon(Icons.Default.ShowChart, "نمودار")
+                    }
                     IconButton(onClick = { navController.navigate("history") }) {
                         Icon(Icons.Default.History, "تاریخچه")
+                    }
+                    IconButton(onClick = { navController.navigate("server_map") }) {
+                        Icon(Icons.Default.LocationOn, "سرورها")
                     }
                 }
             )
@@ -49,7 +51,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 val infiniteTransition = rememberInfiniteTransition(label = "icon")
                 val rotation by infiniteTransition.animateFloat(
@@ -71,15 +73,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     tint = MaterialTheme.colorScheme.primary
                 )
 
-                OutlinedButton(
-                    onClick = { showServerDialog = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Wifi, null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("سرور: ${selectedServer.displayName}")
-                }
-
                 Button(
                     onClick = {
                         viewModel.diagnoseNetwork()
@@ -98,44 +91,33 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                         Spacer(Modifier.width(8.dp))
                         Text("در حال آنالیز...")
                     } else {
+                        Icon(Icons.Default.Speed, null)
+                        Spacer(Modifier.width(8.dp))
                         Text("شروع تشخیص خط و مودم")
                     }
                 }
+
+                OutlinedButton(
+                    onClick = { viewModel.toggleMonitoring() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        if (isMonitoring) Icons.Default.Stop else Icons.Default.MonitorHeart,
+                        null
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isMonitoring) "توقف مانیتورینگ" else "شروع مانیتورینگ پس‌زمینه")
+                }
+
+                OutlinedButton(
+                    onClick = { navController.navigate("modem_list") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Language, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("پنل مودم")
+                }
             }
         }
-    }
-
-    if (showServerDialog) {
-        AlertDialog(
-            onDismissRequest = { showServerDialog = false },
-            title = { Text("انتخاب سرور تست") },
-            text = {
-                Column {
-                    TestServer.values().forEach { server ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = server == selectedServer,
-                                onClick = {
-                                    viewModel.selectServer(server)
-                                    showServerDialog = false
-                                }
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(server.displayName)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showServerDialog = false }) {
-                    Text("بستن")
-                }
-            }
-        )
     }
 }
