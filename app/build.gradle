@@ -11,8 +11,8 @@ android {
         applicationId "com.ali.internetdoctor2"
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName "3.0"
+        versionCode 5
+        versionName "3.1"
     }
 
     buildFeatures {
@@ -45,6 +45,7 @@ dependencies {
     implementation 'androidx.datastore:datastore-preferences:1.0.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0'
     
-    // کتابخانه نمودار Vico (نسخه اصلاح‌شده)
-    implementation 'com.patrykandpatrick.vico:compose-m3:1.13.1'
+    // کتابخانه نمودار Vico (نسخه 1.14.0 - پایدار و اصلاح‌شده)
+    implementation 'com.patrykandpatrick.vico:compose:1.14.0'
+    implementation 'com.patrykandpatrick.vico:compose-m3:1.14.0'
 }
