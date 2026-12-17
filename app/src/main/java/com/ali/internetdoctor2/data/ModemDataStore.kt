@@ -27,7 +27,7 @@ class ModemDataStore(private val context: Context) {
         }
     }
 
-    fun getModemConfig(): Flow<ModemConfig?> {
+    fun getModemConfig(): Flow<com.ali.internetdoctor2.network.ModemConfig?> {
         return context.dataStore.data.map { prefs ->
             val brand = prefs[KEY_BRAND]
             val username = prefs[KEY_USERNAME]
@@ -35,7 +35,7 @@ class ModemDataStore(private val context: Context) {
             val ip = prefs[KEY_IP] ?: "192.168.1.1"
             
             if (brand != null && username != null && password != null) {
-                ModemConfig(brand, username, password, ip)
+                com.ali.internetdoctor2.network.ModemConfig(brand, username, password, ip)
             } else {
                 null
             }
@@ -46,10 +46,3 @@ class ModemDataStore(private val context: Context) {
         context.dataStore.edit { it.clear() }
     }
 }
-
-data class ModemConfig(
-    val brand: String,
-    val username: String,
-    val password: String,
-    val ipAddress: String = "192.168.1.1"
-)
