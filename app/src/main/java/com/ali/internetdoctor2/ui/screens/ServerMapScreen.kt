@@ -1,8 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.TestServer
@@ -32,14 +33,27 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(TestServer.values().toList()) { server ->
+            Text(
+                "سرور مورد نظر را برای تست انتخاب کنید:",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            val servers = listOf(
+                TestServer.GOOGLE_DNS,
+                TestServer.CLOUDFLARE,
+                TestServer.OPEN_DNS
+            )
+
+            servers.forEach { server ->
                 Card(
                     onClick = {
                         viewModel.selectServer(server)
@@ -47,9 +61,9 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (server == selectedServer) 
-                            MaterialTheme.colorScheme.primaryContainer 
-                        else 
+                        containerColor = if (selectedServer == server)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else
                             MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
@@ -61,32 +75,23 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
                     ) {
                         Icon(
                             Icons.Default.LocationOn,
-                            null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            contentDescription = null,
+                            tint = if (selectedServer == server)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Spacer(Modifier.width(12.dp))
+                        Column {
                             Text(
                                 server.displayName,
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
-                                "${server.country} • فاصله: ${server.distanceKm} کیلومتر",
+                                server.host,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "IP: ${server.host}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (server == selectedServer) {
-                            Text(
-                                "✓",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
