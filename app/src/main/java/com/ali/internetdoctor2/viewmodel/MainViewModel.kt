@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    
+
     private val _diagnosisResult = MutableStateFlow<DiagnosisResult?>(null)
     val diagnosisResult: StateFlow<DiagnosisResult?> = _diagnosisResult
 
@@ -55,6 +55,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pdfFile = MutableStateFlow<File?>(null)
     val pdfFile: StateFlow<File?> = _pdfFile
 
+    private val _pdfMessage = MutableStateFlow<String?>(null)
+    val pdfMessage: StateFlow<String?> = _pdfMessage
+
     private val analyzer = ProblemAnalyzer(application)
     private val historyRepository = HistoryRepository(application)
     private val advancedNetworkInfo = AdvancedNetworkInfo(application)
@@ -67,9 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadHistory() {
         viewModelScope.launch {
-            historyRepository.historyFlow.collect { items ->
-                _history.value = items
-            }
+            historyRepository.historyFlow.collect { items -> _history.value = items }
         }
     }
 
@@ -81,50 +82,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _diagnosisResult.value = result
                 addToHistory(result)
             } catch (e: Exception) {
-                _diagnosisResult.value = DiagnosisResult(
-                    false, "خطا: ${e.message}", null, null
-                )
+                _diagnosisResult.value = DiagnosisResult(false, "Error: ${e.message}", null, null)
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
 
-    fun selectServer(server: TestServer) {
-        _selectedServer.value = server
-    }
+    fun selectServer(server: TestServer) { _selectedServer.value = server }
 
     private suspend fun addToHistory(result: DiagnosisResult) {
-        result.quality?.let { quality ->
-            val newItem = HistoryItem(
-                id = System.currentTimeMillis(),
-                pingMs = quality.pingMs,
-                downloadSpeed = quality.downloadSpeedMbps,
-                uploadSpeed = quality.uploadSpeedMbps,
-                packetLoss = quality.packetLossPercent,
-                signalDbm = quality.signalStrengthDbm,
-                jitterMs = quality.jitterMs,
-                isHealthy = result.isHealthy,
-                timestamp = result.timestamp
+        result.quality?.let { q ->
+            historyRepository.addItem(
+                HistoryItem(
+                    id = System.currentTimeMillis(), pingMs = q.pingMs,
+                    downloadSpeed = q.downloadSpeedMbps, uploadSpeed = q.uploadSpeedMbps,
+                    packetLoss = q.packetLossPercent, signalDbm = q.signalStrengthDbm,
+                    jitterMs = q.jitterMs, isHealthy = result.isHealthy, timestamp = result.timestamp
+                )
             )
-            historyRepository.addItem(newItem)
         }
     }
 
-    fun clearHistory() {
-        viewModelScope.launch {
-            historyRepository.clearHistory()
-        }
-    }
+    fun clearHistory() { viewModelScope.launch { historyRepository.clearHistory() } }
 
     fun toggleMonitoring() {
-        if (_isMonitoring.value) {
-            NetworkMonitorService.stop(app)
-            _isMonitoring.value = false
-        } else {
-            NetworkMonitorService.start(app)
-            _isMonitoring.value = true
-        }
+        if (_isMonitoring.value) { NetworkMonitorService.stop(app); _isMonitoring.value = false }
+        else { NetworkMonitorService.start(app); _isMonitoring.value = true }
     }
 
     fun runAdvancedTests() {
@@ -134,9 +118,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
                 _hasIPv6.value = advancedNetworkInfo.testIPv6()
                 _natType.value = advancedNetworkInfo.detectNATType()
-            } catch (e: Exception) {
-                // خطا
-            }
+            } catch (e: Exception) { }
         }
     }
 
@@ -145,19 +127,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         LanguageManager.setLanguage(getApplication(), lang)
     }
 
+    // ✅ اصلاح‌شده: ذخیره در Downloads + پیام موفقیت
     fun exportPdf(result: DiagnosisResult) {
         viewModelScope.launch {
-            val file = PdfReportGenerator.generateReport(
-                getApplication(),
-                result,
-                _history.value,
-                _language.value
-            )
+            val file = PdfReportGenerator.generateReport(getApplication(), result, _history.value, _language.value)
+            if (file != null) {
+                val saved = PdfReportGenerator.saveToDownloads(getApplication(), file)
+                _pdfMessage.value = if (saved) "✅ Saved to Downloads folder" else "⚠️ File created but not saved"
+            } else {
+                _pdfMessage.value = "❌ Failed to create PDF"
+            }
             _pdfFile.value = file
         }
     }
 
-    fun clearPdfFile() {
-        _pdfFile.value = null
-    }
+    fun clearPdfFile() { _pdfFile.value = null }
+    fun clearPdfMessage() { _pdfMessage.value = null }
 }
