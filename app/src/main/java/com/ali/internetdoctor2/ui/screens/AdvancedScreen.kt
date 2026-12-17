@@ -5,14 +5,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -56,13 +51,12 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
             if (isLoading) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     CircularProgressIndicator()
                 }
             }
 
-            // ✅ کارت اطلاعات ISP
             ispInfo?.let { info ->
                 InfoCard(
                     title = "🌐 اطلاعات ISP",
@@ -75,14 +69,13 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 )
             }
 
-            // ✅ کارت DNS Leak
             dnsLeakResult?.let { result ->
                 InfoCard(
                     title = "🔒 تست DNS Leak",
                     content = buildString {
                         append("${result.message}\n\n")
                         append("DNS سرورها:\n")
-                        result.dnsServers.forEach { dns ->
+                        result.dnsServers.forEach { dns: String ->
                             append("• $dns\n")
                         }
                     },
@@ -90,7 +83,6 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 )
             }
 
-            // ✅ کارت IPv6
             InfoCard(
                 title = "📡 پشتیبانی IPv6",
                 content = if (hasIPv6) "✅ شبکه شما از IPv6 پشتیبانی می‌کند"
@@ -98,7 +90,6 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 isWarning = !hasIPv6
             )
 
-            // ✅ کارت NAT Type
             natType?.let { nat ->
                 InfoCard(
                     title = "🔍 نوع NAT",
