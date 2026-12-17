@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,21 +11,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.ModemIp
 import com.ali.internetdoctor2.network.NetworkInfoProvider
-import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModemListScreen(navController: NavController) {
     val context = LocalContext.current
     val networkInfoProvider = remember { NetworkInfoProvider(context) }
-    val gatewayIp = remember { networkInfoProvider.getGatewayIp() }
-    
+    val gatewayIp = remember { networkInfoProvider.getGatewayIp() ?: "192.168.1.1" }
+
     val modemIps = listOf(
-        ModemIp("آی‌پی پیش‌فرض مودم شما", gatewayIp ?: "192.168.1.1"),
+        ModemIp("آی‌پی پیش‌فرض مودم شما", gatewayIp),
         ModemIp("D-Link / Tenda", "192.168.1.1"),
         ModemIp("TP-Link", "192.168.0.1"),
         ModemIp("Huawei", "192.168.100.1"),
@@ -32,8 +33,7 @@ fun ModemListScreen(navController: NavController) {
         ModemIp("Cisco", "192.168.1.1"),
         ModemIp("Netgear", "192.168.0.1"),
         ModemIp("Linksys", "192.168.1.1"),
-        ModemIp("Asus", "192.168.1.1"),
-        ModemIp("مقدار سفارشی", "custom")
+        ModemIp("Asus", "192.168.1.1")
     )
 
     Scaffold(
@@ -58,12 +58,10 @@ fun ModemListScreen(navController: NavController) {
             items(modemIps) { modem ->
                 Card(
                     onClick = {
-                        val url = if (modem.ip == "custom") {
-                            "http://192.168.1.1"
-                        } else {
-                            "http://${modem.ip}"
-                        }
-                        navController.navigate("modem_panel/$url")
+                        // ✅ اصلاح: کدگذاری URL برای حذف کاراکتر /
+                        val url = "http://${modem.ip}"
+                        val encodedUrl = Uri.encode(url)
+                        navController.navigate("modem_panel/$encodedUrl")
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
