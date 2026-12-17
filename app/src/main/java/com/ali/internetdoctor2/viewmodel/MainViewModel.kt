@@ -22,7 +22,6 @@ import java.io.File
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     
-    // --- متغیرهای اصلی ---
     private val _diagnosisResult = MutableStateFlow<DiagnosisResult?>(null)
     val diagnosisResult: StateFlow<DiagnosisResult?> = _diagnosisResult
 
@@ -38,7 +37,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMonitoring = MutableStateFlow(false)
     val isMonitoring: StateFlow<Boolean> = _isMonitoring
 
-    // --- متغیرهای تست‌های پیشرفته ---
     private val _ispInfo = MutableStateFlow<ISPInfo?>(null)
     val ispInfo: StateFlow<ISPInfo?> = _ispInfo
 
@@ -51,7 +49,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _natType = MutableStateFlow<NATType?>(null)
     val natType: StateFlow<NATType?> = _natType
 
-    // --- متغیرهای PDF و زبان ---
     private val _language = MutableStateFlow("fa")
     val language: StateFlow<String> = _language
 
@@ -130,7 +127,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- متدهای تست‌های پیشرفته ---
     fun runAdvancedTests() {
         viewModelScope.launch {
             try {
@@ -139,21 +135,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _hasIPv6.value = advancedNetworkInfo.testIPv6()
                 _natType.value = advancedNetworkInfo.detectNATType()
             } catch (e: Exception) {
-                // خطا در تست‌های پیشرفته
+                // خطا
             }
         }
     }
 
-    // --- متدهای PDF و زبان ---
     fun changeLanguage(lang: String) {
         _language.value = lang
-        LanguageManager.setLanguage(application, lang)
+        // ✅ اصلاح: استفاده از getApplication() به جای application
+        LanguageManager.setLanguage(getApplication(), lang)
     }
 
     fun exportPdf(result: DiagnosisResult) {
         viewModelScope.launch {
+            // ✅ اصلاح: استفاده از getApplication() به جای application
             val file = PdfReportGenerator.generateReport(
-                application,
+                getApplication(),
                 result,
                 _history.value,
                 _language.value
