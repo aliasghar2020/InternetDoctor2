@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
 
 class ProblemAnalyzer(private val context: Context) {
     private val networkInfoProvider = NetworkInfoProvider(context)
@@ -19,11 +21,12 @@ class ProblemAnalyzer(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val pingResult = performPing(server.host, count = 4)
+                val downloadSpeed = measureDownloadSpeed()
                 val signalStrength = networkInfoProvider.getWifiSignalStrength()
 
                 val quality = LineQuality(
                     pingMs = pingResult.avgPing,
-                    downloadSpeedMbps = 0.0,
+                    downloadSpeedMbps = downloadSpeed,
                     packetLossPercent = pingResult.packetLoss,
                     signalStrengthDbm = signalStrength
                 )
@@ -60,18 +63,50 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
+    private fun measureDownloadSpeed(): Double {
+        return try {
+            val startTime = System.currentTimeMillis()
+            val url = URL("http://speedtest.tele2.net/1MB.zip")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+
+            val inputStream = connection.inputStream
+            val buffer = ByteArray(8192)
+            var totalBytes = 0L
+            var bytesRead: Int
+
+            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                totalBytes += bytesRead
+                if (totalBytes >= 2_000_000) break
+            }
+            inputStream.close()
+            connection.disconnect()
+
+            val durationSeconds = (System.currentTimeMillis() - startTime) / 1000.0
+            val speedMbps = (totalBytes * 8.0) / (durationSeconds * 1_000_000)
+            String.format("%.2f", speedMbps).toDouble()
+        } catch (e: Exception) {
+            0.0
+        }
+    }
+
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
-        val isHealthy = quality.pingMs <= 100 && quality.packetLossPercent <= 1.0
+        val isHealthy = quality.pingMs <= 100 && 
+                quality.packetLossPercent <= 1.0 && 
+                quality.downloadSpeedMbps >= 2.0
 
         val summary = buildString {
             append("📊 نتایج تست (${server.displayName}):\n\n")
             append("• پینگ: ${quality.pingMs} ms\n")
+            append("• سرعت دانلود: ${quality.downloadSpeedMbps} Mbps\n")
             append("• افت بسته: ${quality.packetLossPercent}%\n")
             append("• سیگنال: ${quality.signalStrengthDbm} dBm\n\n")
             if (!isHealthy) {
                 when {
                     quality.pingMs > 100 -> append("⚠️ پینگ بالا - احتمال نویز یا مشکل در سیم‌کشی")
                     quality.packetLossPercent > 1.0 -> append("⚠️ افت بسته - احتمال قطعی یا تداخل")
+                    quality.downloadSpeedMbps < 2.0 -> append("⚠️ سرعت پایین - نیاز به بهینه‌سازی")
                 }
             } else {
                 append("✅ خط شما در وضعیت مناسبی قرار دارد")
