@@ -20,7 +20,7 @@ class ProblemAnalyzer(private val context: Context) {
     suspend fun analyzeNetwork(server: TestServer = TestServer.GOOGLE_DNS): DiagnosisResult = 
         withContext(Dispatchers.IO) {
             try {
-                val pingResult = performPing(server.host, count = 4)
+                val pingResult = performPing(server.host, count = 10)
                 val downloadSpeed = measureDownloadSpeed()
                 val signalStrength = networkInfoProvider.getWifiSignalStrength()
 
@@ -28,7 +28,8 @@ class ProblemAnalyzer(private val context: Context) {
                     pingMs = pingResult.avgPing,
                     downloadSpeedMbps = downloadSpeed,
                     packetLossPercent = pingResult.packetLoss,
-                    signalStrengthDbm = signalStrength
+                    signalStrengthDbm = signalStrength,
+                    jitterMs = pingResult.jitter
                 )
 
                 evaluateQuality(quality, server)
@@ -57,9 +58,12 @@ class ProblemAnalyzer(private val context: Context) {
             val packetLoss = Regex("([\\d.]+)% packet loss")
                 .find(output)?.groupValues?.get(1)?.toDoubleOrNull() ?: 100.0
 
-            PingResult(avgPing, packetLoss)
+            val jitter = Regex("mdev[^=]*=\\s*[\\d.]+/([\\d.]+)")
+                .find(output)?.groupValues?.get(1)?.toDoubleOrNull()?.toLong() ?: 0L
+
+            PingResult(avgPing, packetLoss, jitter)
         } catch (e: Exception) {
-            PingResult(999L, 100.0)
+            PingResult(999L, 100.0, 0L)
         }
     }
 
@@ -94,19 +98,22 @@ class ProblemAnalyzer(private val context: Context) {
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
         val isHealthy = quality.pingMs <= 100 && 
                 quality.packetLossPercent <= 1.0 && 
-                quality.downloadSpeedMbps >= 2.0
+                quality.downloadSpeedMbps >= 2.0 &&
+                quality.jitterMs <= 30
 
         val summary = buildString {
             append("📊 نتایج تست (${server.displayName}):\n\n")
             append("• پینگ: ${quality.pingMs} ms\n")
+            append("• جیتر: ${quality.jitterMs} ms\n")
             append("• سرعت دانلود: ${quality.downloadSpeedMbps} Mbps\n")
             append("• افت بسته: ${quality.packetLossPercent}%\n")
             append("• سیگنال: ${quality.signalStrengthDbm} dBm\n\n")
             if (!isHealthy) {
                 when {
-                    quality.pingMs > 100 -> append("⚠️ پینگ بالا - احتمال نویز یا مشکل در سیم‌کشی")
-                    quality.packetLossPercent > 1.0 -> append("⚠️ افت بسته - احتمال قطعی یا تداخل")
-                    quality.downloadSpeedMbps < 2.0 -> append("⚠️ سرعت پایین - نیاز به بهینه‌سازی")
+                    quality.pingMs > 100 -> append("⚠️ پینگ بالا - احتمال نویز یا مشکل در سیم‌کشی\n")
+                    quality.packetLossPercent > 1.0 -> append("⚠️ افت بسته - احتمال قطعی یا تداخل\n")
+                    quality.downloadSpeedMbps < 2.0 -> append("⚠️ سرعت پایین - نیاز به بهینه‌سازی\n")
+                    quality.jitterMs > 30 -> append("⚠️ جیتر بالا - نوسان شدید در اتصال\n")
                 }
             } else {
                 append("✅ خط شما در وضعیت مناسبی قرار دارد")
@@ -129,4 +136,4 @@ class ProblemAnalyzer(private val context: Context) {
     }
 }
 
-data class PingResult(val avgPing: Long, val packetLoss: Double)
+data class PingResult(val avgPing: Long, val packetLoss: Double, val jitter: Long)
