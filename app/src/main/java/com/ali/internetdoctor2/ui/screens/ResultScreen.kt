@@ -1,5 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -18,52 +21,81 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 @Composable
 fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val result by viewModel.diagnosisResult.collectAsState()
-    
-    Scaffold(topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }) { paddingValues ->
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { visible = true }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }
+    ) { paddingValues ->
         result?.let { diagnosis ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn() + slideInVertically { -it },
+                modifier = Modifier.fillMaxSize()
             ) {
-                Icon(
-                    if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    null,
-                    tint = if (diagnosis.isHealthy) Color(0xFF4CAF50) else Color(0xFFF44336),
-                    modifier = Modifier.size(80.dp)
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(diagnosis.summary, textAlign = TextAlign.Center)
-                
-                diagnosis.suggestedSettings?.let { settings ->
-                    Spacer(Modifier.height(24.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("پیشنهاد بهینه‌سازی مودم:", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(8.dp))
-                            Text("• کانال WiFi: ${settings.channel}")
-                            Text("• عرض باند: ${settings.channelWidth}")
-                            Text("• حالت MIMO: ${settings.mimoMode}")
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        null,
+                        tint = if (diagnosis.isHealthy) Color(0xFF4CAF50) else Color(0xFFF44336),
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        diagnosis.summary,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+
+                    diagnosis.suggestedSettings?.let { settings ->
+                        Spacer(Modifier.height(24.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    "پیشنهاد بهینه‌سازی مودم:",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text("• کانال WiFi: ${settings.channel}")
+                                Text("• عرض باند: ${settings.channelWidth}")
+                                Text("• حالت MIMO: ${settings.mimoMode}")
+                                Text("• حالت بی‌سیم: ${settings.wirelessMode}")
+                            }
                         }
                     }
-                }
-                
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { navController.popBackStack() }, modifier = Modifier.weight(1f)) { 
-                        Text("بازگشت") 
-                    }
-                    Button(
-                        onClick = { navController.navigate("modem_panel/http://192.168.1.1") },
-                        modifier = Modifier.weight(1f)
-                    ) { 
-                        Text("پنل مودم") 
+
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("بازگشت") }
+                        Button(
+                            onClick = { navController.navigate("modem_panel/http://192.168.1.1") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("پنل مودم") }
                     }
                 }
             }
-        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        } ?: Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
             CircularProgressIndicator()
         }
     }
