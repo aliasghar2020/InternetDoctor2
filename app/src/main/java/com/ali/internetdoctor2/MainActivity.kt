@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,11 +19,13 @@ import com.ali.internetdoctor2.utils.LanguageManager
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // اعمال زبان ذخیره‌شده
+
+        // ✅ اجباری کردن رنگ نوار وضعیت به آبی تیره (برای گوشی‌های شیائومی)
+        window.statusBarColor = Color.parseColor("#003d7a")
+
         val savedLang = LanguageManager.getLanguage(this)
         LanguageManager.applyLanguage(this, savedLang)
-        
+
         setContent {
             val isDark = isSystemInDarkTheme()
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
