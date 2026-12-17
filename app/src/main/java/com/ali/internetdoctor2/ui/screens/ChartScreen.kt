@@ -11,11 +11,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottomAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStartAxis
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.core.cartesian.data.rememberLineChartModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,87 +52,83 @@ fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(paddingValues)
                     .padding(16.dp)
             ) {
-                Text(
-                    "روند پینگ (ms)",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                // --- نمودار پینگ ---
+                Text("روند پینگ (ms)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 
-                val pingModel = rememberLineChartModel()
+                val pingModelProducer = remember { CartesianChartModelProducer() }
                 LaunchedEffect(history) {
-                    pingModel.lineSeries {
-                        series(history.reversed().mapIndexed { index, item -> 
-                            index.toFloat() to item.pingMs.toFloat() 
-                        })
+                    pingModelProducer.runTransaction {
+                        lineSeries {
+                            series(history.reversed().mapIndexed { index, item -> 
+                                index.toFloat() to item.pingMs.toFloat() 
+                            })
+                        }
                     }
                 }
                 
                 CartesianChartHost(
                     chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(
-                            lines = listOf(rememberLine())
-                        )
+                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
+                        startAxis = rememberStartAxis(),
+                        bottomAxis = rememberBottomAxis()
                     ),
-                    model = pingModel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
+                    modelProducer = pingModelProducer,
+                    modifier = Modifier.fillMaxWidth().height(200.dp)
                 )
 
                 Spacer(Modifier.height(24.dp))
-                Text(
-                    "روند جیتر (ms)",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                
+                // --- نمودار جیتر ---
+                Text("روند جیتر (ms)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 
-                val jitterModel = rememberLineChartModel()
+                val jitterModelProducer = remember { CartesianChartModelProducer() }
                 LaunchedEffect(history) {
-                    jitterModel.lineSeries {
-                        series(history.reversed().mapIndexed { index, item -> 
-                            index.toFloat() to item.jitterMs.toFloat() 
-                        })
+                    jitterModelProducer.runTransaction {
+                        lineSeries {
+                            series(history.reversed().mapIndexed { index, item -> 
+                                index.toFloat() to item.jitterMs.toFloat() 
+                            })
+                        }
                     }
                 }
                 
                 CartesianChartHost(
                     chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(
-                            lines = listOf(rememberLine())
-                        )
+                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
+                        startAxis = rememberStartAxis(),
+                        bottomAxis = rememberBottomAxis()
                     ),
-                    model = jitterModel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
+                    modelProducer = jitterModelProducer,
+                    modifier = Modifier.fillMaxWidth().height(200.dp)
                 )
 
                 Spacer(Modifier.height(24.dp))
-                Text(
-                    "روند سرعت دانلود (Mbps)",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                
+                // --- نمودار سرعت ---
+                Text("روند سرعت دانلود (Mbps)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 
-                val speedModel = rememberLineChartModel()
+                val speedModelProducer = remember { CartesianChartModelProducer() }
                 LaunchedEffect(history) {
-                    speedModel.lineSeries {
-                        series(history.reversed().mapIndexed { index, item -> 
-                            index.toFloat() to item.downloadSpeed.toFloat() 
-                        })
+                    speedModelProducer.runTransaction {
+                        lineSeries {
+                            series(history.reversed().mapIndexed { index, item -> 
+                                index.toFloat() to item.downloadSpeed.toFloat() 
+                            })
+                        }
                     }
                 }
                 
                 CartesianChartHost(
                     chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(
-                            lines = listOf(rememberLine())
-                        )
+                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
+                        startAxis = rememberStartAxis(),
+                        bottomAxis = rememberBottomAxis()
                     ),
-                    model = speedModel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
+                    modelProducer = speedModelProducer,
+                    modifier = Modifier.fillMaxWidth().height(200.dp)
                 )
             }
         }
