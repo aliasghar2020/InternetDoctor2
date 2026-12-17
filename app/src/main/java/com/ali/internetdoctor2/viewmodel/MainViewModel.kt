@@ -142,13 +142,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun changeLanguage(lang: String) {
         _language.value = lang
-        // ✅ اصلاح: استفاده از getApplication() به جای application
         LanguageManager.setLanguage(getApplication(), lang)
     }
 
     fun exportPdf(result: DiagnosisResult) {
         viewModelScope.launch {
-            // ✅ اصلاح: استفاده از getApplication() به جای application
             val file = PdfReportGenerator.generateReport(
                 getApplication(),
                 result,
