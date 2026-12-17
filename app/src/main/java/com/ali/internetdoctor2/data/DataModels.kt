@@ -1,8 +1,5 @@
 package com.ali.internetdoctor2.data
 
-import kotlinx.serialization.Serializable
-
-@Serializable
 data class LineQuality(
     val pingMs: Long,
     val downloadSpeedMbps: Double,
@@ -39,7 +36,6 @@ enum class TestServer(val displayName: String, val host: String, val country: St
     CLOUDFLARE_EU("Cloudflare EU", "1.1.1.1", "اروپا", 4000)
 }
 
-@Serializable
 data class HistoryItem(
     val id: Long,
     val pingMs: Long,
