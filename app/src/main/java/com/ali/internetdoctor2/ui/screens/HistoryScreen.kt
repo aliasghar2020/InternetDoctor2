@@ -81,7 +81,7 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    "سرعت: ${item.downloadSpeed} Mbps | افت: ${item.packetLoss}%",
+                                    "دانلود: ${item.downloadSpeed} | آپلود: ${item.uploadSpeed} Mbps",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
