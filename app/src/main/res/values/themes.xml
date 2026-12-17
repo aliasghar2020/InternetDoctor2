@@ -2,5 +2,6 @@
 <resources>
     <style name="Theme.InternetDoctor" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">#3DDC84</item>
     </style>
 </resources>
