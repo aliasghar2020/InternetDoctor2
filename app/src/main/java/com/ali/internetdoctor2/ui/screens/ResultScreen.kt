@@ -1,6 +1,7 @@
 package com.ali.internetdoctor2.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -28,13 +29,22 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val result by viewModel.diagnosisResult.collectAsState()
     val pdfFile by viewModel.pdfFile.collectAsState()
+    val pdfMessage by viewModel.pdfMessage.collectAsState()
     val language by viewModel.language.collectAsState()
     val context = LocalContext.current
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { visible = true }
 
-    // ✅ اشتراک‌گذاری خودکار PDF پس از تولید
+    // ✅ پیام موفقیت/خطای PDF
+    LaunchedEffect(pdfMessage) {
+        pdfMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearPdfMessage()
+        }
+    }
+
+    // ✅ اشتراک‌گذاری خودکار PDF
     LaunchedEffect(pdfFile) {
         pdfFile?.let { file ->
             PdfReportGenerator.sharePdf(context, file)
@@ -42,20 +52,11 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
         }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }
-    ) { paddingValues ->
+    Scaffold(topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }) { paddingValues ->
         result?.let { diagnosis ->
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn() + slideInVertically { -it },
-                modifier = Modifier.fillMaxSize()
-            ) {
+            AnimatedVisibility(visible = visible, enter = fadeIn() + slideInVertically { -it }, modifier = Modifier.fillMaxSize()) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
@@ -65,114 +66,60 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                         modifier = Modifier.size(80.dp)
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text(
-                        diagnosis.summary,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    Text(diagnosis.summary, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
 
-                    diagnosis.suggestedSettings?.let { settings ->
+                    diagnosis.suggestedSettings?.let { s ->
                         Spacer(Modifier.height(24.dp))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
+                        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    "پیشنهاد بهینه‌سازی مودم:",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                Text("پیشنهاد بهینه‌سازی مودم:", style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.height(8.dp))
-                                Text("• کانال WiFi: ${settings.channel}")
-                                Text("• عرض باند: ${settings.channelWidth}")
-                                Text("• حالت MIMO: ${settings.mimoMode}")
-                                Text("• حالت بی‌سیم: ${settings.wirelessMode}")
+                                Text("• کانال WiFi: ${s.channel}")
+                                Text("• عرض باند: ${s.channelWidth}")
+                                Text("• حالت MIMO: ${s.mimoMode}")
+                                Text("• حالت بی‌سیم: ${s.wirelessMode}")
                             }
                         }
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    
-                    // ✅ دکمه اشتراک‌گذاری متنی
-                    Button(
-                        onClick = {
-                            val shareText = buildString {
-                                append("نتایج تست اینترنت:\n\n")
-                                append(diagnosis.summary)
-                                diagnosis.suggestedSettings?.let {
-                                    append("\n\nپیشنهاد مودم:\n")
-                                    append("کانال: ${it.channel}\n")
-                                    append("عرض باند: ${it.channelWidth}\n")
-                                    append("MIMO: ${it.mimoMode}\n")
-                                    append("حالت: ${it.wirelessMode}")
-                                }
+                    Button(onClick = {
+                        val shareText = buildString {
+                            append("نتایج تست اینترنت:\n\n").append(diagnosis.summary)
+                            diagnosis.suggestedSettings?.let {
+                                append("\n\nپیشنهاد مودم:\nکانال: ${it.channel}\nعرض باند: ${it.channelWidth}\nMIMO: ${it.mimoMode}\nحالت: ${it.wirelessMode}")
                             }
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, shareText)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Share, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("اشتراک‌گذاری نتایج")
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
+                        context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("اشتراک‌گذاری نتایج")
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    
-                    // ✅ دکمه خروجی PDF
                     Button(
                         onClick = { viewModel.exportPdf(diagnosis) },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                     ) {
-                        Icon(Icons.Default.PictureAsPdf, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("خروجی و اشتراک‌گذاری PDF")
+                        Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text("خروجی و اشتراک‌گذاری PDF")
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    
-                    // ✅ دکمه تغییر زبان
                     OutlinedButton(
-                        onClick = {
-                            val newLang = if (language == "fa") "en" else "fa"
-                            viewModel.changeLanguage(newLang)
-                        },
+                        onClick = { viewModel.changeLanguage(if (language == "fa") "en" else "fa") },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Language, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (language == "fa") "English" else "فارسی")
+                        Icon(Icons.Default.Language, null); Spacer(Modifier.width(8.dp)); Text(if (language == "fa") "English" else "فارسی")
                     }
 
                     Spacer(Modifier.weight(1f))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Button(
-                            onClick = { navController.popBackStack() },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("بازگشت") }
-                        Button(
-                            onClick = { navController.navigate("modem_list") },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("پنل مودم") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { navController.popBackStack() }, modifier = Modifier.weight(1f)) { Text("بازگشت") }
+                        Button(onClick = { navController.navigate("modem_list") }, modifier = Modifier.weight(1f)) { Text("پنل مودم") }
                     }
                 }
             }
-        } ?: Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
+        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     }
 }
