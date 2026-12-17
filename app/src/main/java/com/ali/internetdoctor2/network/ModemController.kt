@@ -159,4 +159,323 @@ class ModemController {
                         ConnectedDevice(
                             macAddress = lease.optString("macaddr", ""),
                             ipAddress = lease.optString("ipaddr", ""),
-                            deviceName = lease.optString("hostname",
+                            deviceName = lease.optString("hostname", "Unknown")
+                        )
+                    )
+                }
+            }
+
+            Result.success(devices)
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}"))
+        }
+    }
+
+    private fun enableTPLinkMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/cgi-bin/luci/;stok=/admin/wireless?form=macfilter")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "operation=write&mac_filter_mode=whitelist&mac_list=$allowedMac&mac_filter_enabled=1"
+            conn.outputStream.write(data.toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering فعال شد - فقط دستگاه شما متصل است")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در فعال‌سازی MAC Filtering: ${e.message}"))
+        }
+    }
+
+    private fun disableTPLinkMacFiltering(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/cgi-bin/luci/;stok=/admin/wireless?form=macfilter")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "operation=write&mac_filter_enabled=0"
+            conn.outputStream.write(data.toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering غیرفعال شد - همه دستگاه‌ها متصل شدند")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}"))
+        }
+    }
+
+    // ========== D-Link ==========
+
+    private fun connectDLink(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/session.cgi")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}"
+            conn.outputStream.write(data.toByteArray())
+
+            val response = conn.inputStream.bufferedReader().readText()
+            if (response.contains("SUCCESS")) {
+                Result.success("متصل شد به D-Link")
+            } else {
+                Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در اتصال: ${e.message}"))
+        }
+    }
+
+    private fun optimizeDLinkWifi(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/goform/formWlanSetup")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "wl_channel=36&wl_bw=80&wl_mode=ac"
+            conn.outputStream.write(data.toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("تنظیمات WiFi بهینه شد (Channel: 36, Width: 80MHz, Mode: AC)")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}"))
+        }
+    }
+
+    private fun getDLinkDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
+        return try {
+            val url = URL("http://${config.ipAddress}/get_dhcp_leases.cgi")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+
+            val response = conn.inputStream.bufferedReader().readText()
+            val devices = mutableListOf<ConnectedDevice>()
+
+            val lines = response.split("\n")
+            for (line in lines) {
+                val parts = line.split(",")
+                if (parts.size >= 3) {
+                    devices.add(
+                        ConnectedDevice(
+                            macAddress = parts[0].trim(),
+                            ipAddress = parts[1].trim(),
+                            deviceName = parts[2].trim()
+                        )
+                    )
+                }
+            }
+
+            Result.success(devices)
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}"))
+        }
+    }
+
+    private fun enableDLinkMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/goform/formMacFilter")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "mac_filter_mode=allow&mac_list=$allowedMac&mac_filter_enabled=1"
+            conn.outputStream.write(data.toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering فعال شد - فقط دستگاه شما متصل است")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در فعال‌سازی: ${e.message}"))
+        }
+    }
+
+    private fun disableDLinkMacFiltering(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/goform/formMacFilter")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val data = "mac_filter_enabled=0"
+            conn.outputStream.write(data.toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering غیرفعال شد - همه دستگاه‌ها متصل شدند")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}"))
+        }
+    }
+
+    // ========== Zyxel ==========
+
+    private fun connectZyxel(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/rpWebAPI")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+
+            val json = JSONObject()
+            json.put("method", "login")
+            json.put("params", JSONObject().apply {
+                put("username", config.username)
+                put("password", config.password)
+            })
+
+            conn.outputStream.write(json.toString().toByteArray())
+
+            val response = conn.inputStream.bufferedReader().readText()
+            val respJson = JSONObject(response)
+
+            if (respJson.optInt("error") == 0) {
+                Result.success("متصل شد به Zyxel")
+            } else {
+                Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در اتصال: ${e.message}"))
+        }
+    }
+
+    private fun optimizeZyxelWifi(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/rpWebAPI")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+
+            val json = JSONObject()
+            json.put("method", "setWirelessConfig")
+            json.put("params", JSONObject().apply {
+                put("channel", 36)
+                put("channelWidth", 80)
+                put("mode", "ac")
+            })
+
+            conn.outputStream.write(json.toString().toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("تنظیمات WiFi بهینه شد (Channel: 36, Width: 80MHz, Mode: AC)")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}"))
+        }
+    }
+
+    private fun getZyxelDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
+        return try {
+            val url = URL("http://${config.ipAddress}/rpWebAPI")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+
+            val json = JSONObject()
+            json.put("method", "getConnectedDevices")
+
+            conn.outputStream.write(json.toString().toByteArray())
+
+            val response = conn.inputStream.bufferedReader().readText()
+            val respJson = JSONObject(response)
+            val devices = mutableListOf<ConnectedDevice>()
+
+            val deviceList = respJson.optJSONArray("devices")
+            if (deviceList != null) {
+                for (i in 0 until deviceList.length()) {
+                    val device = deviceList.getJSONObject(i)
+                    devices.add(
+                        ConnectedDevice(
+                            macAddress = device.optString("mac", ""),
+                            ipAddress = device.optString("ip", ""),
+                            deviceName = device.optString("name", "Unknown")
+                        )
+                    )
+                }
+            }
+
+            Result.success(devices)
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}"))
+        }
+    }
+
+    private fun enableZyxelMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/rpWebAPI")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+
+            val json = JSONObject()
+            json.put("method", "setMacFilter")
+            json.put("params", JSONObject().apply {
+                put("mode", "whitelist")
+                put("macList", allowedMac)
+                put("enabled", true)
+            })
+
+            conn.outputStream.write(json.toString().toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering فعال شد - فقط دستگاه شما متصل است")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در فعال‌سازی: ${e.message}"))
+        }
+    }
+
+    private fun disableZyxelMacFiltering(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/rpWebAPI")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/json")
+
+            val json = JSONObject()
+            json.put("method", "setMacFilter")
+            json.put("params", JSONObject().apply {
+                put("enabled", false)
+            })
+
+            conn.outputStream.write(json.toString().toByteArray())
+
+            conn.inputStream.bufferedReader().readText()
+            Result.success("MAC Filtering غیرفعال شد - همه دستگاه‌ها متصل شدند")
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}"))
+        }
+    }
+}
