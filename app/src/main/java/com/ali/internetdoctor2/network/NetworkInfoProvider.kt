@@ -20,10 +20,8 @@ class NetworkInfoProvider(private val context: Context) {
     
     fun getGatewayIp(): String? {
         return try {
-            val wifiManager = context.applicationContext
-                .getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val dhcp = wifiManager.dhcpInfo
-            val gatewayInt = dhcp.gateway
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val gatewayInt = wifiManager.dhcpInfo.gateway
             InetAddress.getByAddress(
                 byteArrayOf(
                     (gatewayInt and 0xFF).toByte(),
@@ -34,16 +32,6 @@ class NetworkInfoProvider(private val context: Context) {
             ).hostAddress
         } catch (e: Exception) {
             null
-        }
-    }
-    
-    fun getWifiSignalStrength(): Int {
-        return try {
-            val wifiManager = context.applicationContext
-                .getSystemService(Context.WIFI_SERVICE) as WifiManager
-            wifiManager.connectionInfo.rssi
-        } catch (e: Exception) {
-            -100
         }
     }
 }
