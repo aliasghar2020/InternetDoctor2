@@ -1,6 +1,5 @@
 package com.ali.internetdoctor2.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -52,7 +51,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // آیکون متحرک
                 val infiniteTransition = rememberInfiniteTransition(label = "icon")
                 val rotation by infiniteTransition.animateFloat(
                     initialValue = 0f,
@@ -73,7 +71,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     tint = MaterialTheme.colorScheme.primary
                 )
 
-                // دکمه انتخاب سرور
                 OutlinedButton(
                     onClick = { showServerDialog = true },
                     modifier = Modifier.fillMaxWidth()
@@ -83,7 +80,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     Text("سرور: ${selectedServer.displayName}")
                 }
 
-                // دکمه اصلی
                 Button(
                     onClick = {
                         viewModel.diagnoseNetwork()
@@ -109,7 +105,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
         }
     }
 
-    // دیالوگ انتخاب سرور
     if (showServerDialog) {
         AlertDialog(
             onDismissRequest = { showServerDialog = false },
