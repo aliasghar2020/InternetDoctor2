@@ -4,12 +4,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    
     <application
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_launcher"
         android:label="Internet Doctor 2"
-        android:theme="@style/Theme.Material3.Light.NoActionBar"
-        android:usesCleartextTraffic="true">
+        android:theme="@style/Theme.InternetDoctor">
         <activity
             android:name=".MainActivity"
             android:exported="true">
