@@ -8,6 +8,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    
+    # فعال‌سازی کش برای کاهش درخواست‌ها
+    strategy:
+      matrix:
+        include:
+          - gradle-version: '8.4'
 
     steps:
     - name: Checkout code
@@ -18,16 +24,42 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
+        cache: 'gradle'
 
     - name: Setup Gradle
       uses: gradle/gradle-build-action@v3
       with:
-        gradle-version: 8.4
+        gradle-version: ${{ matrix.gradle-version }}
+        cache-read-only: false
 
-    - name: Build with Gradle
-      run: gradle assembleDebug --no-daemon
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+
+    - name: Build with Gradle (with retry)
+      run: |
+        echo "Starting build with retry logic..."
+        MAX_RETRIES=3
+        RETRY_COUNT=0
+        
+        while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+          echo "Attempt $((RETRY_COUNT + 1)) of $MAX_RETRIES"
+          if gradle assembleDebug --no-daemon --info; then
+            echo "Build successful!"
+            exit 0
+          else
+            RETRY_COUNT=$((RETRY_COUNT + 1))
+            if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then
+              echo "Build failed. Waiting 30 seconds before retry..."
+              sleep 30
+            else
+              echo "Build failed after $MAX_RETRIES attempts"
+              exit 1
+            fi
+          fi
+        done
 
     - name: Upload APK
+      if: success()
       uses: actions/upload-artifact@v4
       with:
         name: InternetDoctor2-APK
