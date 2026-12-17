@@ -27,10 +27,7 @@ data class GamePingResult(
     val status: String
 )
 
-data class NATType(
-    val type: String,
-    val description: String
-)
+// ✅ NATType حذف شد - از AdvancedNetworkInfo.kt استفاده می‌شود
 
 class GamerNetworkInfo {
 
