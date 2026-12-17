@@ -12,13 +12,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.GamerTestResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
+import com.ali.internetdoctor2.network.GamePingResult
+import com.ali.internetdoctor2.network.NATType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,19 +70,10 @@ fun GamerScreen(navController: NavController) {
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // کارت امتیاز گیمینگ
                         GamingScoreCard(result.gamingScore)
-
-                        // کارت نتایج بازی‌ها
                         GameResultsCard(result.gameResults)
-
-                        // کارت بهترین DNS
                         BestDnsCard(result.bestDns, result.bestDnsPing)
-
-                        // کارت NAT Type
                         NatTypeCard(result.natType)
-
-                        // کارت پیشنهادات
                         RecommendationsCard(result.recommendations)
                     }
                 }
@@ -100,9 +92,7 @@ fun GamingScoreCard(score: Int) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -115,10 +105,7 @@ fun GamingScoreCard(score: Int) {
                 modifier = Modifier.size(48.dp)
             )
             Spacer(Modifier.height(8.dp))
-            Text(
-                "امتیاز گیمینگ",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Text("امتیاز گیمینگ", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             Text(
                 "${animatedScore.value.toInt()}/100",
@@ -141,36 +128,24 @@ fun GamingScoreCard(score: Int) {
 }
 
 @Composable
-fun GameResultsCard(results: List<com.ali.internetdoctor2.network.GamePingResult>) {
+fun GameResultsCard(results: List<GamePingResult>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "🎮 پینگ بازی‌ها",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Text("🎮 پینگ بازی‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
 
             results.forEach { result ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(result.gameName, style = MaterialTheme.typography.bodyLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${result.ping}ms",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("${result.ping}ms", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when (result.status) {
@@ -193,4 +168,56 @@ fun GameResultsCard(results: List<com.ali.internetdoctor2.network.GamePingResult
 fun BestDnsCard(dns: String, ping: Long) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.card
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("🌐 بهترین DNS برای گیم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(dns, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text("پینگ: ${ping}ms", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+    }
+}
+
+@Composable
+fun NatTypeCard(natType: NATType) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (natType.type.contains("Full Cone"))
+                MaterialTheme.colorScheme.tertiaryContainer
+            else
+                MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("🔍 نوع NAT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(natType.type, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(4.dp))
+            Text(natType.description, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+fun RecommendationsCard(recommendations: List<String>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("💡 پیشنهادات بهینه‌سازی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+
+            recommendations.forEach { rec ->
+                Text(
+                    "• $rec",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
