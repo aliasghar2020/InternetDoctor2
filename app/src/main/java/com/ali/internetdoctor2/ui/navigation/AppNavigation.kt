@@ -1,7 +1,87 @@
-composable(
-    "advanced",
-    enterTransition = { slideInHorizontally { it } },
-    exitTransition = { slideOutHorizontally { -it } }
-) {
-    AdvancedScreen(viewModel = viewModel, navController = navController)
+package com.ali.internetdoctor2.ui.navigation
+
+import android.net.Uri
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.ali.internetdoctor2.ui.screens.*
+import com.ali.internetdoctor2.viewmodel.MainViewModel
+
+@Composable
+fun AppNavigation(viewModel: MainViewModel = viewModel()) {
+    val navController = rememberNavController()
+
+    NavHost(navController = navController, startDestination = "main") {
+        composable(
+            "main",
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() }
+        ) {
+            MainScreen(viewModel = viewModel, navController = navController)
+        }
+        composable(
+            "result",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ResultScreen(viewModel = viewModel, navController = navController)
+        }
+        composable(
+            "history",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            HistoryScreen(viewModel = viewModel, navController = navController)
+        }
+        composable(
+            "chart",
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() }
+        ) {
+            ChartScreen(viewModel = viewModel, navController = navController)
+        }
+        composable(
+            "server_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ServerMapScreen(viewModel = viewModel, navController = navController)
+        }
+        composable(
+            "modem_list",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ModemListScreen(navController = navController)
+        }
+        composable("modem_panel/{url}") { backStackEntry ->
+            val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
+            val decodedUrl = if (encodedUrl.isNotEmpty()) {
+                Uri.decode(encodedUrl)
+            } else {
+                "http://192.168.1.1"
+            }
+            ModemWebViewScreen(gatewayUrl = decodedUrl)
+        }
+        composable(
+            "guide",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            GuideScreen(navController = navController)
+        }
+        composable(
+            "advanced",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            AdvancedScreen(viewModel = viewModel, navController = navController)
+        }
+    }
 }
