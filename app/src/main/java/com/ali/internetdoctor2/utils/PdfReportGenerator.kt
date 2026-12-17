@@ -1,11 +1,12 @@
 package com.ali.internetdoctor2.utils
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
-import android.os.Environment
+import androidx.core.content.FileProvider
 import com.ali.internetdoctor2.data.DiagnosisResult
 import com.ali.internetdoctor2.data.HistoryItem
 import java.io.File
@@ -77,19 +78,19 @@ object PdfReportGenerator {
             result.quality?.let { quality ->
                 val items = if (language == "fa") {
                     listOf(
-                        "پینگ: ${quality.pingMs} ms",
-                        "جیتر: ${quality.jitterMs} ms",
-                        "سرعت دانلود: ${quality.downloadSpeedMbps} Mbps",
-                        "سرعت آپلود: ${quality.uploadSpeedMbps} Mbps",
-                        "افت بسته: ${quality.packetLossPercent}%",
-                        "سیگنال: ${quality.signalStrengthDbm} dBm"
+                        "Ping: ${quality.pingMs} ms",
+                        "Jitter: ${quality.jitterMs} ms",
+                        "Download: ${quality.downloadSpeedMbps} Mbps",
+                        "Upload: ${quality.uploadSpeedMbps} Mbps",
+                        "Packet Loss: ${quality.packetLossPercent}%",
+                        "Signal: ${quality.signalStrengthDbm} dBm"
                     )
                 } else {
                     listOf(
                         "Ping: ${quality.pingMs} ms",
                         "Jitter: ${quality.jitterMs} ms",
-                        "Download Speed: ${quality.downloadSpeedMbps} Mbps",
-                        "Upload Speed: ${quality.uploadSpeedMbps} Mbps",
+                        "Download: ${quality.downloadSpeedMbps} Mbps",
+                        "Upload: ${quality.uploadSpeedMbps} Mbps",
                         "Packet Loss: ${quality.packetLossPercent}%",
                         "Signal: ${quality.signalStrengthDbm} dBm"
                     )
@@ -104,7 +105,7 @@ object PdfReportGenerator {
             yPosition += 20f
 
             // وضعیت سلامت
-            val statusTitle = if (language == "fa") "وضعیت:" else "Status:"
+            val statusTitle = if (language == "fa") "Status:" else "Status:"
             val statusText = if (language == "fa") {
                 if (result.isHealthy) "✅ سالم" else "⚠️ مشکل detected"
             } else {
@@ -114,11 +115,10 @@ object PdfReportGenerator {
             yPosition += 40f
 
             // خلاصه
-            val summaryTitle = if (language == "fa") "خلاصه:" else "Summary:"
+            val summaryTitle = if (language == "fa") "Summary:" else "Summary:"
             canvas.drawText(summaryTitle, margin, yPosition, headerPaint)
             yPosition += 25f
 
-            // تقسیم متن خلاصه به خطوط
             val summaryLines = result.summary.split("\n")
             summaryLines.forEach { line ->
                 canvas.drawText(line, margin + 10f, yPosition, paint)
@@ -129,17 +129,13 @@ object PdfReportGenerator {
 
             // تاریخچه (۵ تست آخر)
             if (history.isNotEmpty()) {
-                val historyTitle = if (language == "fa") "تاریخچه (۵ تست آخر):" else "History (Last 5 Tests):"
+                val historyTitle = if (language == "fa") "History (Last 5):" else "History (Last 5):"
                 canvas.drawText(historyTitle, margin, yPosition, headerPaint)
                 yPosition += 30f
 
                 val recentHistory = history.take(5)
                 recentHistory.forEachIndexed { index, item ->
-                    val historyText = if (language == "fa") {
-                        "${index + 1}. پینگ: ${item.pingMs}ms | دانلود: ${item.downloadSpeed}Mbps | ${dateFormat.format(Date(item.timestamp))}"
-                    } else {
-                        "${index + 1}. Ping: ${item.pingMs}ms | Download: ${item.downloadSpeed}Mbps | ${dateFormat.format(Date(item.timestamp))}"
-                    }
+                    val historyText = "${index + 1}. Ping: ${item.pingMs}ms | DL: ${item.downloadSpeed}Mbps | ${dateFormat.format(Date(item.timestamp))}"
                     canvas.drawText(historyText, margin + 10f, yPosition, paint)
                     yPosition += lineHeight
                 }
@@ -147,7 +143,7 @@ object PdfReportGenerator {
 
             // فوتر
             yPosition = 800f
-            val footerText = if (language == "fa") "Internet Doctor 2 - گزارش تست اینترنت" else "Internet Doctor 2 - Network Test Report"
+            val footerText = "Internet Doctor 2 - Network Test Report"
             val footerPaint = Paint().apply {
                 color = Color.GRAY
                 textSize = 10f
@@ -157,10 +153,10 @@ object PdfReportGenerator {
 
             pdfDocument.finishPage(page)
 
-            // ذخیره فایل
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            // ✅ ذخیره در cacheDir (بدون نیاز به مجوز)
+            val cacheDir = context.cacheDir
             val fileName = "InternetDoctor_Report_${System.currentTimeMillis()}.pdf"
-            val file = File(downloadsDir, fileName)
+            val file = File(cacheDir, fileName)
 
             pdfDocument.writeTo(FileOutputStream(file))
             pdfDocument.close()
@@ -168,6 +164,33 @@ object PdfReportGenerator {
             file
         } catch (e: Exception) {
             null
+        }
+    }
+
+    // ✅ متد جدید برای اشتراک‌گذاری PDF
+    fun sharePdf(context: Context, file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری PDF"))
+        } catch (e: Exception) {
+            // اگر FileProvider کار نکرد، از روش ساده‌تر استفاده کن
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    android.net.Uri.fromFile(file),
+                    "application/pdf"
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "مشاهده PDF"))
         }
     }
 }
