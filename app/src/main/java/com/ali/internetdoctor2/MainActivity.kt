@@ -6,9 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             var showSplash by remember { mutableStateOf(true) }
 
-            // ✅ فونت Vazirmatn با نام‌های صحیح
+            // ✅ فونت Vazirmatn
             val vazirFontFamily = FontFamily(
                 Font(R.font.vazirmatn_regular, FontWeight.Normal),
                 Font(R.font.vazirmatn_regular, FontWeight.Light),
@@ -44,17 +44,19 @@ class MainActivity : ComponentActivity() {
                 Font(R.font.vazirmatn_bold, FontWeight.Black)
             )
 
-            val typography = Typography(defaultFontFamily = vazirFontFamily)
-
-            MaterialTheme(
-                colorScheme = colorScheme,
-                typography = typography
-            ) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    if (showSplash) {
-                        SplashScreen(onSplashFinished = { showSplash = false })
-                    } else {
-                        AppNavigation()
+            MaterialTheme(colorScheme = colorScheme) {
+                // ✅ اعمال فونت به کل برنامه
+                CompositionLocalProvider(
+                    LocalTextStyle provides LocalTextStyle.current.copy(
+                        fontFamily = vazirFontFamily
+                    )
+                ) {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        if (showSplash) {
+                            SplashScreen(onSplashFinished = { showSplash = false })
+                        } else {
+                            AppNavigation()
+                        }
                     }
                 }
             }
