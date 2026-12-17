@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // ✅ اجباری کردن رنگ نوار وضعیت به آبی تیره
+        // ✅ رنگ نوار وضعیت آبی تیره
         window.statusBarColor = Color.parseColor("#003d7a")
 
         val savedLang = LanguageManager.getLanguage(this)
@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             var showSplash by remember { mutableStateOf(true) }
 
-            // ✅ تعریف فونت Vazirmatn برای کل برنامه
+            // ✅ فونت Vazirmatn با نام‌های صحیح
             val vazirFontFamily = FontFamily(
                 Font(R.font.vazirmatn_regular, FontWeight.Normal),
                 Font(R.font.vazirmatn_regular, FontWeight.Light),
@@ -44,7 +44,6 @@ class MainActivity : ComponentActivity() {
                 Font(R.font.vazirmatn_bold, FontWeight.Black)
             )
 
-            // ✅ ایجاد Typography با فونت Vazirmatn
             val typography = Typography(defaultFontFamily = vazirFontFamily)
 
             MaterialTheme(
