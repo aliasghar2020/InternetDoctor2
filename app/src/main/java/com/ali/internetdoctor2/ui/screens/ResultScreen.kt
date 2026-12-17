@@ -116,6 +116,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                             onClick = { navController.popBackStack() },
                             modifier = Modifier.weight(1f)
                         ) { Text("بازگشت") }
+                        // ✅ اصلاح: هدایت به صفحه لیست مودم (نه مستقیم به WebView)
                         Button(
                             onClick = { navController.navigate("modem_list") },
                             modifier = Modifier.weight(1f)
