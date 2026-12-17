@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -22,11 +23,13 @@ class ProblemAnalyzer(private val context: Context) {
             try {
                 val pingResult = performPing(server.host, count = 10)
                 val downloadSpeed = measureDownloadSpeed()
+                val uploadSpeed = measureUploadSpeed()
                 val signalStrength = networkInfoProvider.getWifiSignalStrength()
 
                 val quality = LineQuality(
                     pingMs = pingResult.avgPing,
                     downloadSpeedMbps = downloadSpeed,
+                    uploadSpeedMbps = uploadSpeed,
                     packetLossPercent = pingResult.packetLoss,
                     signalStrengthDbm = signalStrength,
                     jitterMs = pingResult.jitter
@@ -95,6 +98,37 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
+    private fun measureUploadSpeed(): Double {
+        return try {
+            val payloadSize = 1_000_000 // 1 MB
+            val payload = ByteArray(payloadSize) { 0x42.toByte() } // داده‌های ساختگی
+            
+            val startTime = System.currentTimeMillis()
+            val url = URL("https://httpbin.org/post")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("Content-Type", "application/octet-stream")
+
+            val outputStream: OutputStream = connection.outputStream
+            outputStream.write(payload)
+            outputStream.flush()
+            outputStream.close()
+
+            // خواندن پاسخ برای اطمینان از تکمیل آپلود
+            val responseCode = connection.responseCode
+            connection.disconnect()
+
+            val durationSeconds = (System.currentTimeMillis() - startTime) / 1000.0
+            val speedMbps = (payloadSize * 8.0) / (durationSeconds * 1_000_000)
+            String.format("%.2f", speedMbps).toDouble()
+        } catch (e: Exception) {
+            0.0
+        }
+    }
+
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
         val isHealthy = quality.pingMs <= 100 && 
                 quality.packetLossPercent <= 1.0 && 
@@ -106,6 +140,7 @@ class ProblemAnalyzer(private val context: Context) {
             append("• پینگ: ${quality.pingMs} ms\n")
             append("• جیتر: ${quality.jitterMs} ms\n")
             append("• سرعت دانلود: ${quality.downloadSpeedMbps} Mbps\n")
+            append("• سرعت آپلود: ${quality.uploadSpeedMbps} Mbps\n")
             append("• افت بسته: ${quality.packetLossPercent}%\n")
             append("• سیگنال: ${quality.signalStrengthDbm} dBm\n\n")
             if (!isHealthy) {
