@@ -35,5 +35,9 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             val url = backStackEntry.arguments?.getString("url") ?: "http://192.168.1.1"
             ModemWebViewScreen(gatewayUrl = url)
         }
+        // ➕ مسیر جدید برای صفحه راهنما
+        composable("guide") {
+            GuideScreen(navController = navController)
+        }
     }
 }
