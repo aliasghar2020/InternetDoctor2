@@ -19,9 +19,9 @@ class NetworkInfoProvider(private val context: Context) {
     }
 
     fun getGatewayIp(): String? {
-        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val dhcpInfo = wifiManager.dhcpInfo
         return try {
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val dhcpInfo = wifiManager.dhcpInfo
             InetAddress.getByAddress(
                 byteArrayOf(
                     (dhcpInfo.gateway and 0xFF).toByte(),
