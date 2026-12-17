@@ -73,6 +73,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 id = System.currentTimeMillis(),
                 pingMs = quality.pingMs,
                 downloadSpeed = quality.downloadSpeedMbps,
+                uploadSpeed = quality.uploadSpeedMbps,
                 packetLoss = quality.packetLossPercent,
                 signalDbm = quality.signalStrengthDbm,
                 jitterMs = quality.jitterMs,
