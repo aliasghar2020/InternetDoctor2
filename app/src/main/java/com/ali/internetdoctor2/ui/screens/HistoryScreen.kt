@@ -80,7 +80,7 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                             Spacer(Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "پینگ: ${item.pingMs} ms",
+                                    "پینگ: ${item.pingMs} ms | سرعت: ${item.downloadSpeed} Mbps",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
