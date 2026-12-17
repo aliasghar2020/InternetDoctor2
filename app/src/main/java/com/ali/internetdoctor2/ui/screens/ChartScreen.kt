@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -7,22 +8,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.viewmodel.MainViewModel
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottomAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStartAxis
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
     val history by viewModel.history.collectAsState()
+    val reversedHistory = history.reversed()
 
     Scaffold(
         topBar = {
@@ -36,11 +34,9 @@ fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
             )
         }
     ) { paddingValues ->
-        if (history.isEmpty()) {
+        if (reversedHistory.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
                 Text("هنوز داده‌ای برای نمایش وجود ندارد")
@@ -52,85 +48,58 @@ fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(paddingValues)
                     .padding(16.dp)
             ) {
-                // --- نمودار پینگ ---
-                Text("روند پینگ (ms)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                
-                val pingModelProducer = remember { CartesianChartModelProducer() }
-                LaunchedEffect(history) {
-                    pingModelProducer.runTransaction {
-                        lineSeries {
-                            series(history.reversed().mapIndexed { index, item -> 
-                                index.toFloat() to item.pingMs.toFloat() 
-                            })
-                        }
-                    }
-                }
-                
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
-                        startAxis = rememberStartAxis(),
-                        bottomAxis = rememberBottomAxis()
-                    ),
-                    modelProducer = pingModelProducer,
-                    modifier = Modifier.fillMaxWidth().height(200.dp)
-                )
-
+                ChartSection(title = "روند پینگ (ms)", values = reversedHistory.map { it.pingMs.toFloat() }, color = Color(0xFF4CAF50))
                 Spacer(Modifier.height(24.dp))
-                
-                // --- نمودار جیتر ---
-                Text("روند جیتر (ms)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                
-                val jitterModelProducer = remember { CartesianChartModelProducer() }
-                LaunchedEffect(history) {
-                    jitterModelProducer.runTransaction {
-                        lineSeries {
-                            series(history.reversed().mapIndexed { index, item -> 
-                                index.toFloat() to item.jitterMs.toFloat() 
-                            })
-                        }
-                    }
-                }
-                
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
-                        startAxis = rememberStartAxis(),
-                        bottomAxis = rememberBottomAxis()
-                    ),
-                    modelProducer = jitterModelProducer,
-                    modifier = Modifier.fillMaxWidth().height(200.dp)
-                )
-
+                ChartSection(title = "روند جیتر (ms)", values = reversedHistory.map { it.jitterMs.toFloat() }, color = Color(0xFFFF9800))
                 Spacer(Modifier.height(24.dp))
-                
-                // --- نمودار سرعت ---
-                Text("روند سرعت دانلود (Mbps)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                
-                val speedModelProducer = remember { CartesianChartModelProducer() }
-                LaunchedEffect(history) {
-                    speedModelProducer.runTransaction {
-                        lineSeries {
-                            series(history.reversed().mapIndexed { index, item -> 
-                                index.toFloat() to item.downloadSpeed.toFloat() 
-                            })
-                        }
-                    }
-                }
-                
-                CartesianChartHost(
-                    chart = rememberCartesianChart(
-                        rememberLineCartesianLayer(lines = listOf(rememberLine())),
-                        startAxis = rememberStartAxis(),
-                        bottomAxis = rememberBottomAxis()
-                    ),
-                    modelProducer = speedModelProducer,
-                    modifier = Modifier.fillMaxWidth().height(200.dp)
-                )
+                ChartSection(title = "روند سرعت دانلود (Mbps)", values = reversedHistory.map { it.downloadSpeed.toFloat() }, color = Color(0xFF2196F3))
             }
+        }
+    }
+}
+
+@Composable
+fun ChartSection(title: String, values: List<Float>, color: Color) {
+    Text(title, style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(8.dp))
+    
+    val maxValue = values.maxOrNull() ?: 1f
+    val safeMaxValue = if (maxValue == 0f) 1f else maxValue
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+    ) {
+        val width = size.width
+        val height = size.height
+        val stepX = width / (values.size - 1).coerceAtLeast(1)
+
+        val path = Path()
+        values.forEachIndexed { index, value ->
+            val x = index * stepX
+            val y = height - (value / safeMaxValue) * height
+            if (index == 0) {
+                path.moveTo(x, y)
+            } else {
+                path.lineTo(x, y)
+            }
+        }
+
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 4f)
+        )
+
+        values.forEachIndexed { index, value ->
+            val x = index * stepX
+            val y = height - (value / safeMaxValue) * height
+            drawCircle(
+                color = color,
+                radius = 6f,
+                center = Offset(x, y)
+            )
         }
     }
 }
