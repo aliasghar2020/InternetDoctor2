@@ -29,6 +29,10 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             TopAppBar(
                 title = { Text("دکتر اینترنت") },
                 actions = {
+                    // ✅ آیکون حالت گیمر
+                    IconButton(onClick = { navController.navigate("gamer") }) {
+                        Icon(Icons.Default.SportsEsports, "حالت گیمر")
+                    }
                     IconButton(onClick = { navController.navigate("advanced") }) {
                         Icon(Icons.Default.Info, "تست‌های پیشرفته")
                     }
