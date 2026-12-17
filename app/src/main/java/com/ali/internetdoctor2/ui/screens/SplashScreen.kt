@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +25,6 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(onSplashFinished: () -> Unit) {
-    // ✅ انیمیشن‌های مختلف
     val scale = remember { Animatable(0.5f) }
     val pulse1 = remember { Animatable(0f) }
     val pulse2 = remember { Animatable(0f) }
@@ -34,24 +32,20 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
     val textAlpha = remember { Animatable(0f) }
 
     LaunchedEffect(key1 = true) {
-        // انیمیشن بزرگنمایی آیکون
         scale.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 800)
         )
         
-        // انیمیشن متن
         textAlpha.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 600)
         )
         
-        // ✅ افزایش زمان نمایش به ۳ ثانیه
         delay(3000)
         onSplashFinished()
     }
 
-    // انیمیشن پالس (موج راداری) - تکرار بی‌نهایت
     LaunchedEffect(key1 = true) {
         pulse1.animateTo(
             targetValue = 1f,
@@ -82,16 +76,15 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
         )
     }
 
-    // ✅ پس‌زمینه گرادیان آبی زیبا
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF003d7a),  // آبی تیره بالا
-                        Color(0xFF0066CC),  // آبی اصلی
-                        Color(0xFF0088FF)   // آبی روشن پایین
+                        Color(0xFF003d7a),
+                        Color(0xFF0066CC),
+                        Color(0xFF0088FF)
                     )
                 )
             ),
@@ -101,31 +94,26 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // بخش آیکون با پالس‌های راداری
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(200.dp)
             ) {
-                // پالس ۳ (بزرگترین)
                 Circle(
                     color = Color.White.copy(alpha = 0.1f),
                     scale = 0.6f + (0.4f * pulse3.value),
                     alpha = 1f - pulse3.value
                 )
-                // پالس ۲
                 Circle(
                     color = Color.White.copy(alpha = 0.2f),
                     scale = 0.6f + (0.4f * pulse2.value),
                     alpha = 1f - pulse2.value
                 )
-                // پالس ۱ (کوچکترین)
                 Circle(
                     color = Color.White.copy(alpha = 0.3f),
                     scale = 0.6f + (0.4f * pulse1.value),
                     alpha = 1f - pulse1.value
                 )
                 
-                // آیکون اصلی سپر با WiFi
                 ShieldWifiIcon(
                     modifier = Modifier
                         .size(100.dp)
@@ -135,9 +123,8 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ✅ نام برنامه
             Text(
-                text = "Internet Doctor 2",
+                text = "Internet Doctor",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
@@ -146,9 +133,8 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
 
             Spacer(Modifier.height(8.dp))
 
-            // زیرعنوان
             Text(
-                text = "دکتر اینترنت ۲",
+                text = "دکتر اینترنت",
                 color = Color.White.copy(alpha = 0.8f),
                 fontSize = 18.sp,
                 modifier = Modifier.alpha(textAlpha.value)
@@ -156,7 +142,6 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
 
             Spacer(Modifier.height(48.dp))
 
-            // ✅ نوار لودینگ در پایین
             LoadingDots(
                 modifier = Modifier.alpha(textAlpha.value)
             )
@@ -188,7 +173,6 @@ private fun ShieldWifiIcon(modifier: Modifier = Modifier) {
         val centerX = width / 2
         val centerY = height / 2
 
-        // رسم سپر
         val shieldPath = androidx.compose.ui.graphics.Path().apply {
             moveTo(centerX, height * 0.1f)
             lineTo(width * 0.85f, height * 0.25f)
@@ -213,18 +197,15 @@ private fun ShieldWifiIcon(modifier: Modifier = Modifier) {
             alpha = 0.95f
         )
 
-        // رسم امواج WiFi داخل سپر
         val waveColor = Color(0xFF0066CC)
         val waveCenterY = height * 0.55f
         
-        // نقطه مرکزی
         drawCircle(
             color = waveColor,
             radius = width * 0.04f,
             center = androidx.compose.ui.geometry.Offset(centerX, waveCenterY)
         )
 
-        // موج ۱
         drawArc(
             color = waveColor,
             startAngle = 200f,
@@ -238,7 +219,6 @@ private fun ShieldWifiIcon(modifier: Modifier = Modifier) {
             style = androidx.compose.ui.graphics.drawscope.Stroke(width * 0.025f)
         )
 
-        // موج ۲
         drawArc(
             color = waveColor,
             startAngle = 200f,
@@ -252,7 +232,6 @@ private fun ShieldWifiIcon(modifier: Modifier = Modifier) {
             style = androidx.compose.ui.graphics.drawscope.Stroke(width * 0.025f)
         )
 
-        // موج ۳
         drawArc(
             color = waveColor,
             startAngle = 200f,
