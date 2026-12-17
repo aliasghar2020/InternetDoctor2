@@ -2,36 +2,45 @@ package com.ali.internetdoctor2.network
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import com.ali.internetdoctor2.data.ConnectionType
 import java.net.InetAddress
 
 class NetworkInfoProvider(private val context: Context) {
     
     fun getConnectionType(): ConnectionType {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return ConnectionType.MOBILE_DATA
-        val caps = cm.getNetworkCapabilities(network) ?: return ConnectionType.MOBILE_DATA
-        return if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) 
-            ConnectionType.WIFI 
-        else 
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val activeNetwork = connectivityManager.activeNetworkInfo
+        return if (activeNetwork?.type == ConnectivityManager.TYPE_WIFI) {
+            ConnectionType.WIFI
+        } else {
             ConnectionType.MOBILE_DATA
+        }
     }
-    
+
     fun getGatewayIp(): String? {
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val dhcpInfo = wifiManager.dhcpInfo
         return try {
-            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val gatewayInt = wifiManager.dhcpInfo.gateway
             InetAddress.getByAddress(
                 byteArrayOf(
-                    (gatewayInt and 0xFF).toByte(),
-                    (gatewayInt shr 8 and 0xFF).toByte(),
-                    (gatewayInt shr 16 and 0xFF).toByte(),
-                    (gatewayInt shr 24 and 0xFF).toByte()
+                    (dhcpInfo.gateway and 0xFF).toByte(),
+                    (dhcpInfo.gateway shr 8 and 0xFF).toByte(),
+                    (dhcpInfo.gateway shr 16 and 0xFF).toByte(),
+                    (dhcpInfo.gateway shr 24 and 0xFF).toByte()
                 )
             ).hostAddress
         } catch (e: Exception) {
             null
+        }
+    }
+
+    fun getWifiSignalStrength(): Int {
+        return try {
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wifiManager.connectionInfo.rssi
+        } catch (e: Exception) {
+            -100
         }
     }
 }
