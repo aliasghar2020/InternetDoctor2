@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ali.internetdoctor2.data.DiagnosisResult
 import com.ali.internetdoctor2.data.HistoryItem
+import com.ali.internetdoctor2.data.HistoryRepository
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +27,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isAnalyzing: StateFlow<Boolean> = _isAnalyzing
 
     private val analyzer = ProblemAnalyzer(application)
+    private val historyRepository = HistoryRepository(application)
 
     init {
         loadHistory()
+    }
+
+    private fun loadHistory() {
+        viewModelScope.launch {
+            historyRepository.historyFlow.collect { items ->
+                _history.value = items
+            }
+        }
     }
 
     fun diagnoseNetwork() {
@@ -52,25 +62,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedServer.value = server
     }
 
-    private fun addToHistory(result: DiagnosisResult) {
+    private suspend fun addToHistory(result: DiagnosisResult) {
         result.quality?.let { quality ->
             val newItem = HistoryItem(
                 id = System.currentTimeMillis(),
                 pingMs = quality.pingMs,
+                downloadSpeed = quality.downloadSpeedMbps,
                 packetLoss = quality.packetLossPercent,
                 signalDbm = quality.signalStrengthDbm,
                 isHealthy = result.isHealthy,
                 timestamp = result.timestamp
             )
-            _history.value = (listOf(newItem) + _history.value).take(20)
+            historyRepository.addItem(newItem)
         }
     }
 
     fun clearHistory() {
-        _history.value = emptyList()
-    }
-
-    private fun loadHistory() {
-        // در نسخه بعدی با DataStore ذخیره می‌شود
+        viewModelScope.launch {
+            historyRepository.clearHistory()
+        }
     }
 }
