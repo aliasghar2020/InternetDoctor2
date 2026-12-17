@@ -113,7 +113,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                         isLoading = true
                         message = "⏳ در حال اتصال به مودم..."
 
-                        // اتصال واقعی به مودم
                         val result = modemController.connect(config)
 
                         isLoading = false
@@ -165,7 +164,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                 Button(
                     onClick = {
                         if (macFilteringEnabled) {
-                            // غیرفعال‌سازی MAC Filtering
                             isLoading = true
                             message = "⏳ در حال بازگردانی اتصال دستگاه‌ها..."
 
@@ -179,7 +177,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                                 message = "❌ خطا: ${result.exceptionOrNull()?.message}"
                             }
                         } else {
-                            // فعال‌سازی MAC Filtering
                             isLoading = true
                             message = "⏳ در حال دریافت لیست دستگاه‌ها..."
 
