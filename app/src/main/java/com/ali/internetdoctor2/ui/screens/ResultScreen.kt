@@ -1,6 +1,8 @@
-// دکمه خروجی PDF
+// دکمه خروجی PDF و اشتراک‌گذاری
 Button(
-    onClick = { viewModel.exportPdf(diagnosis) },
+    onClick = {
+        viewModel.exportPdf(diagnosis)
+    },
     modifier = Modifier.fillMaxWidth(),
     colors = ButtonDefaults.buttonColors(
         containerColor = MaterialTheme.colorScheme.secondary
@@ -8,22 +10,15 @@ Button(
 ) {
     Icon(Icons.Default.PictureAsPdf, null)
     Spacer(Modifier.width(8.dp))
-    Text("خروجی PDF")
+    Text("خروجی و اشتراک‌گذاری PDF")
 }
 
-Spacer(Modifier.height(8.dp))
-
-// دکمه تغییر زبان
-OutlinedButton(
-    onClick = {
-        val newLang = if (viewModel.language.value == "fa") "en" else "fa"
-        viewModel.changeLanguage(newLang)
-    },
-    modifier = Modifier.fillMaxWidth()
-) {
-    Icon(Icons.Default.Language, null)
-    Spacer(Modifier.width(8.dp))
-    Text(if (viewModel.language.value == "fa") "English" else "فارسی")
+// نمایش پیام موفقیت PDF
+val pdfFile by viewModel.pdfFile.collectAsState()
+LaunchedEffect(pdfFile) {
+    pdfFile?.let { file ->
+        // اشتراک‌گذاری خودکار PDF
+        com.ali.internetdoctor2.utils.PdfReportGenerator.sharePdf(context, file)
+        viewModel.clearPdfFile()
+    }
 }
-
-Spacer(Modifier.height(8.dp))
