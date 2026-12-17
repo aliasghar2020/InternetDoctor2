@@ -8,10 +8,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import com.ali.internetdoctor2.ui.navigation.AppNavigation
 import com.ali.internetdoctor2.ui.screens.SplashScreen
 import com.ali.internetdoctor2.utils.LanguageManager
@@ -20,7 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // ✅ اجباری کردن رنگ نوار وضعیت به آبی تیره (برای گوشی‌های شیائومی)
+        // ✅ اجباری کردن رنگ نوار وضعیت به آبی تیره
         window.statusBarColor = Color.parseColor("#003d7a")
 
         val savedLang = LanguageManager.getLanguage(this)
@@ -31,7 +35,22 @@ class MainActivity : ComponentActivity() {
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             var showSplash by remember { mutableStateOf(true) }
 
-            MaterialTheme(colorScheme = colorScheme) {
+            // ✅ تعریف فونت Vazirmatn برای کل برنامه
+            val vazirFontFamily = FontFamily(
+                Font(R.font.vazirmatn_regular, FontWeight.Normal),
+                Font(R.font.vazirmatn_regular, FontWeight.Light),
+                Font(R.font.vazirmatn_regular, FontWeight.Medium),
+                Font(R.font.vazirmatn_bold, FontWeight.Bold),
+                Font(R.font.vazirmatn_bold, FontWeight.Black)
+            )
+
+            // ✅ ایجاد Typography با فونت Vazirmatn
+            val typography = Typography(defaultFontFamily = vazirFontFamily)
+
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = typography
+            ) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     if (showSplash) {
                         SplashScreen(onSplashFinished = { showSplash = false })
