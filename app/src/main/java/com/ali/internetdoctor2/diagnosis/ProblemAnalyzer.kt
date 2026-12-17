@@ -21,9 +21,9 @@ class ProblemAnalyzer(private val context: Context) {
     suspend fun analyzeNetwork(server: TestServer = TestServer.GOOGLE_DNS): DiagnosisResult =
         withContext(Dispatchers.IO) {
             try {
-                val pingResult = measurePingViaTcp(server.host)
-                val downloadSpeed = measureDownloadSpeed()
-                val uploadSpeed = measureUploadSpeed()
+                val pingResult = measurePingRobust()
+                val downloadSpeed = measureDownloadRobust()
+                val uploadSpeed = measureUploadRobust()
                 val signalStrength = networkInfoProvider.getWifiSignalStrength()
 
                 val quality = LineQuality(
@@ -40,19 +40,47 @@ class ProblemAnalyzer(private val context: Context) {
             }
         }
 
-    // ✅ اصلاح‌شده: TCP connect به پورت 443 (به جای generate_204 نامعتبر)
-    private fun measurePingViaTcp(host: String): PingResult {
+    // ✅ پینگ مقاوم: TCP 443 → TCP 80 → HTTP generate_204
+    private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 5
-        repeat(attempts) {
+
+        // روش ۱: TCP به پورت 443 چند سرور
+        val tcpHosts = listOf("1.1.1.1", "8.8.8.8", "208.67.222.222")
+        repeat(attempts) { i ->
             try {
+                val host = tcpHosts[i % tcpHosts.size]
                 val start = System.currentTimeMillis()
                 val socket = Socket()
                 socket.connect(InetSocketAddress(host, 443), 3000)
                 times.add(System.currentTimeMillis() - start)
                 socket.close()
-            } catch (e: Exception) { }
+            } catch (e: Exception) {
+                // روش ۲: TCP به پورت 80
+                try {
+                    val host = tcpHosts[i % tcpHosts.size]
+                    val start = System.currentTimeMillis()
+                    val socket = Socket()
+                    socket.connect(InetSocketAddress(host, 80), 3000)
+                    times.add(System.currentTimeMillis() - start)
+                    socket.close()
+                } catch (e2: Exception) {
+                    // روش ۳: HTTP به generate_204 (از طریق VPN کار می‌کند)
+                    try {
+                        val start = System.currentTimeMillis()
+                        val conn = URL("https://www.gstatic.com/generate_204").openConnection() as HttpURLConnection
+                        conn.connectTimeout = 3000
+                        conn.readTimeout = 3000
+                        conn.requestMethod = "GET"
+                        conn.connect()
+                        conn.responseCode
+                        times.add(System.currentTimeMillis() - start)
+                        conn.disconnect()
+                    } catch (e3: Exception) { /* افت بسته */ }
+                }
+            }
         }
+
         val successCount = times.size
         val avgPing = if (successCount > 0) times.sum() / successCount else 999L
         val packetLoss = ((attempts - successCount) * 100.0) / attempts
@@ -63,43 +91,87 @@ class ProblemAnalyzer(private val context: Context) {
         return PingResult(avgPing, packetLoss, jitter)
     }
 
-    private fun measureDownloadSpeed(): Double {
-        return try {
-            val startTime = System.currentTimeMillis()
-            val connection = URL("https://speed.cloudflare.com/__down?bytes=2000000").openConnection() as HttpURLConnection
-            connection.connectTimeout = 15000; connection.readTimeout = 15000
-            val inputStream = connection.inputStream
-            val buffer = ByteArray(16384); var totalBytes = 0L; var bytesRead: Int
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                totalBytes += bytesRead; if (totalBytes >= 5_000_000) break
-            }
-            inputStream.close(); connection.disconnect()
-            val dur = (System.currentTimeMillis() - startTime) / 1000.0
-            if (dur <= 0) return 0.0
-            String.format("%.2f", (totalBytes * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) { 0.0 }
+    // ✅ دانلود مقاوم: Cloudflare → jsDelivr → Google
+    private fun measureDownloadRobust(): Double {
+        val urls = listOf(
+            "https://speed.cloudflare.com/__down?bytes=2000000",
+            "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css",
+            "https://www.google.com"
+        )
+        for (u in urls) {
+            val speed = tryDownload(u)
+            if (speed > 0) return speed
+        }
+        return 0.0
     }
 
-    private fun measureUploadSpeed(): Double {
+    private fun tryDownload(link: String): Double {
         return try {
-            val payloadSize = 1_000_000
+            val startTime = System.currentTimeMillis()
+            val connection = URL(link).openConnection() as HttpURLConnection
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
+            val inputStream = connection.inputStream
+            val buffer = ByteArray(16384)
+            var totalBytes = 0L
+            var bytesRead: Int
+            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                totalBytes += bytesRead
+                if (totalBytes >= 5_000_000) break
+            }
+            inputStream.close()
+            connection.disconnect()
+            val dur = (System.currentTimeMillis() - startTime) / 1000.0
+            if (dur <= 0 || totalBytes < 1000) return 0.0
+            String.format("%.2f", (totalBytes * 8.0) / (dur * 1_000_000)).toDouble()
+        } catch (e: Exception) {
+            0.0
+        }
+    }
+
+    // ✅ آپلود مقاوم: Cloudflare → httpbin
+    private fun measureUploadRobust(): Double {
+        val urls = listOf(
+            "https://speed.cloudflare.com/__up",
+            "https://httpbin.org/post"
+        )
+        for (u in urls) {
+            val speed = tryUpload(u)
+            if (speed > 0) return speed
+        }
+        return 0.0
+    }
+
+    private fun tryUpload(link: String): Double {
+        return try {
+            val payloadSize = 500_000
             val payload = ByteArray(payloadSize) { 0x42.toByte() }
             val startTime = System.currentTimeMillis()
-            val connection = URL("https://speed.cloudflare.com/__up").openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"; connection.doOutput = true
-            connection.connectTimeout = 15000; connection.readTimeout = 15000
+            val connection = URL(link).openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
             connection.setRequestProperty("Content-Type", "application/octet-stream")
             val os: OutputStream = connection.outputStream
-            os.write(payload); os.flush(); os.close()
-            connection.responseCode; connection.disconnect()
+            os.write(payload)
+            os.flush()
+            os.close()
+            connection.responseCode
+            connection.disconnect()
             val dur = (System.currentTimeMillis() - startTime) / 1000.0
             if (dur <= 0) return 0.0
             String.format("%.2f", (payloadSize * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) { 0.0 }
+        } catch (e: Exception) {
+            0.0
+        }
     }
 
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
-        val isHealthy = quality.pingMs <= 200 && quality.packetLossPercent <= 10.0 && quality.downloadSpeedMbps >= 1.0
+        val isHealthy = quality.pingMs <= 200 &&
+                quality.packetLossPercent <= 10.0 &&
+                quality.downloadSpeedMbps >= 1.0
+
         val summary = buildString {
             append("📊 نتایج تست (${server.displayName}):\n\n")
             append("• پینگ: ${quality.pingMs} ms\n")
@@ -110,20 +182,28 @@ class ProblemAnalyzer(private val context: Context) {
             append("• سیگنال: ${if (quality.signalStrengthDbm <= -120) "غیرفعال (داده موبایل)" else "${quality.signalStrengthDbm} dBm"}\n\n")
             if (!isHealthy) {
                 when {
-                    quality.pingMs > 200 -> append("⚠️ پینگ بالا - احتمال نویز یا مشکل در سیم‌کشی\n")
+                    quality.pingMs > 200 -> append("⚠️ پینگ بالا - احتمال VPN یا نویز شبکه\n")
                     quality.packetLossPercent > 10.0 -> append("⚠️ افت بسته - احتمال قطعی یا تداخل\n")
                     quality.downloadSpeedMbps < 1.0 -> append("⚠️ سرعت پایین - نیاز به بهینه‌سازی\n")
                 }
-            } else append("✅ خط شما در وضعیت مناسبی قرار دارد")
+            } else {
+                append("✅ خط شما در وضعیت مناسبی قرار دارد")
+            }
         }
-        val suggestedSettings = if (!isHealthy) suggestOptimization(networkInfoProvider.getConnectionType(), quality) else null
+
+        val suggestedSettings = if (!isHealthy) {
+            suggestOptimization(networkInfoProvider.getConnectionType(), quality)
+        } else null
+
         return DiagnosisResult(isHealthy, summary, quality, suggestedSettings)
     }
 
     private fun suggestOptimization(type: ConnectionType, quality: LineQuality): ModemSettings {
-        return if (type == ConnectionType.WIFI && quality.signalStrengthDbm < -70)
+        return if (type == ConnectionType.WIFI && quality.signalStrengthDbm < -70) {
             ModemSettings(6, "20 MHz", "STBC", "802.11n")
-        else ModemSettings(36, "40 MHz", "MIMO 2x2", "802.11ac")
+        } else {
+            ModemSettings(36, "40 MHz", "MIMO 2x2", "802.11ac")
+        }
     }
 }
 
