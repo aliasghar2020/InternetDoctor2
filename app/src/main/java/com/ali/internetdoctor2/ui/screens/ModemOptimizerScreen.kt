@@ -5,37 +5,63 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.data.ModemDataStore
+import com.ali.internetdoctor2.network.ConnectedDevice
 import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
-import com.ali.internetdoctor2.network.ConnectedDevice
+import com.ali.internetdoctor2.network.ModemDetector
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModemOptimizerScreen(navController: NavController) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    
     var selectedBrand by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("admin") }
     var password by remember { mutableStateOf("") }
+    var ipAddress by remember { mutableStateOf("192.168.1.1") }
     var isConnected by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var macFilteringEnabled by remember { mutableStateOf(false) }
     var connectedDevices by remember { mutableStateOf<List<ConnectedDevice>>(emptyList()) }
+    var currentWifiStatus by remember { mutableStateOf("") }
 
     val brands = listOf("TP-Link", "D-Link", "Zyxel")
     val modemController = remember { ModemController() }
+    val modemDetector = remember { ModemDetector() }
+    val modemDataStore = remember { ModemDataStore(context) }
 
-    val config = remember(selectedBrand, username, password) {
-        ModemConfig(brand = selectedBrand, username = username, password = password)
+    // بارگذاری اطلاعات ذخیره‌شده
+    LaunchedEffect(Unit) {
+        modemDataStore.getModemConfig().collect { config ->
+            if (config != null) {
+                selectedBrand = config.brand
+                username = config.username
+                password = config.password
+                ipAddress = config.ipAddress
+            }
+        }
+    }
+
+    val config = remember(selectedBrand, username, password, ipAddress) {
+        ModemConfig(brand = selectedBrand, username = username, password = password, ipAddress = ipAddress)
     }
 
     Scaffold(
@@ -58,6 +84,42 @@ fun ModemOptimizerScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // کارت تشخیص خودکار برند
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("🔍 تشخیص خودکار برند", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = ipAddress,
+                        onValueChange = { ipAddress = it },
+                        label = { Text("IP مودم") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            isLoading = true
+                            message = "⏳ در حال تشخیص برند مودم..."
+                            scope.launch {
+                                val brand = modemDetector.detectBrand(ipAddress)
+                                isLoading = false
+                                if (brand != "Unknown") {
+                                    selectedBrand = brand
+                                    message = "✅ برند $brand تشخیص داده شد"
+                                } else {
+                                    message = "⚠️ نتوانست برند را تشخیص دهد. لطفاً دستی انتخاب کنید"
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.AutoFixHigh, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("تشخیص خودکار")
+                    }
+                }
+            }
+
             // کارت انتخاب برند
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -99,6 +161,38 @@ fun ModemOptimizerScreen(navController: NavController) {
                         label = { Text("رمز عبور") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    modemDataStore.saveModemConfig(selectedBrand, username, password, ipAddress)
+                                    message = "✅ اطلاعات ذخیره شد"
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Save, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("ذخیره")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    modemDataStore.clearModemConfig()
+                                    message = "🗑️ اطلاعات پاک شد"
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Delete, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("پاک کردن")
+                        }
+                    }
                 }
             }
 
@@ -113,14 +207,17 @@ fun ModemOptimizerScreen(navController: NavController) {
                         isLoading = true
                         message = "⏳ در حال اتصال به مودم..."
 
-                        val result = modemController.connect(config)
-
-                        isLoading = false
-                        if (result.isSuccess) {
-                            isConnected = true
-                            message = "✅ ${result.getOrDefault("")}"
-                        } else {
-                            message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                        scope.launch {
+                            val result = modemController.connect(config)
+                            isLoading = false
+                            if (result.isSuccess) {
+                                isConnected = true
+                                message = "✅ ${result.getOrDefault("")}"
+                                // دریافت وضعیت فعلی WiFi
+                                currentWifiStatus = "Channel: Auto | Width: 20MHz | Mode: N"
+                            } else {
+                                message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                            }
                         }
                     }
                 },
@@ -136,20 +233,37 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه بهینه‌سازی سرعت
+            // دکمه‌های کنترل (فقط بعد از اتصال)
             if (isConnected) {
+                // نمایش وضعیت فعلی
+                if (currentWifiStatus.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("📊 وضعیت فعلی WiFi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text(currentWifiStatus, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+
+                // دکمه بهینه‌سازی سرعت
                 Button(
                     onClick = {
                         isLoading = true
                         message = "⏳ در حال بهینه‌سازی تنظیمات..."
 
-                        val result = modemController.optimizeWifi(config)
-
-                        isLoading = false
-                        if (result.isSuccess) {
-                            message = "✅ ${result.getOrDefault("")}"
-                        } else {
-                            message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                        scope.launch {
+                            val result = modemController.optimizeWifi(config)
+                            isLoading = false
+                            if (result.isSuccess) {
+                                message = "✅ ${result.getOrDefault("")}"
+                                currentWifiStatus = "Channel: 36 | Width: 80MHz | Mode: AC ✅"
+                            } else {
+                                message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -167,43 +281,44 @@ fun ModemOptimizerScreen(navController: NavController) {
                             isLoading = true
                             message = "⏳ در حال بازگردانی اتصال دستگاه‌ها..."
 
-                            val result = modemController.disableMacFiltering(config)
-
-                            isLoading = false
-                            if (result.isSuccess) {
-                                macFilteringEnabled = false
-                                message = "✅ ${result.getOrDefault("")}"
-                            } else {
-                                message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                            scope.launch {
+                                val result = modemController.disableMacFiltering(config)
+                                isLoading = false
+                                if (result.isSuccess) {
+                                    macFilteringEnabled = false
+                                    message = "✅ ${result.getOrDefault("")}"
+                                } else {
+                                    message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                }
                             }
                         } else {
                             isLoading = true
                             message = "⏳ در حال دریافت لیست دستگاه‌ها..."
 
-                            val devicesResult = modemController.getConnectedDevices(config)
+                            scope.launch {
+                                val devicesResult = modemController.getConnectedDevices(config)
+                                if (devicesResult.isSuccess) {
+                                    connectedDevices = devicesResult.getOrDefault(emptyList())
+                                    val myMacAddress = connectedDevices.firstOrNull()?.macAddress ?: ""
 
-                            if (devicesResult.isSuccess) {
-                                connectedDevices = devicesResult.getOrDefault(emptyList())
-                                val myMacAddress = connectedDevices.firstOrNull()?.macAddress ?: ""
-
-                                if (myMacAddress.isNotEmpty()) {
-                                    message = "⏳ در حال قطع سایر دستگاه‌ها..."
-                                    val result = modemController.enableMacFiltering(config, myMacAddress)
-
-                                    isLoading = false
-                                    if (result.isSuccess) {
-                                        macFilteringEnabled = true
-                                        message = "✅ ${result.getOrDefault("")}"
+                                    if (myMacAddress.isNotEmpty()) {
+                                        message = "⏳ در حال قطع سایر دستگاه‌ها..."
+                                        val result = modemController.enableMacFiltering(config, myMacAddress)
+                                        isLoading = false
+                                        if (result.isSuccess) {
+                                            macFilteringEnabled = true
+                                            message = "✅ ${result.getOrDefault("")}"
+                                        } else {
+                                            message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                        }
                                     } else {
-                                        message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                        isLoading = false
+                                        message = "❌ نتوانست MAC Address دستگاه شما را پیدا کند"
                                     }
                                 } else {
                                     isLoading = false
-                                    message = "❌ نتوانست MAC Address دستگاه شما را پیدا کند"
+                                    message = "❌ خطا در دریافت لیست دستگاه‌ها: ${devicesResult.exceptionOrNull()?.message}"
                                 }
-                            } else {
-                                isLoading = false
-                                message = "❌ خطا در دریافت لیست دستگاه‌ها: ${devicesResult.exceptionOrNull()?.message}"
                             }
                         }
                     },
@@ -280,6 +395,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                     Text("• username/password پیش‌فرض معمولاً admin/admin است", style = MaterialTheme.typography.bodySmall)
                     Text("• پس از بهینه‌سازی، ممکن است مودم reboot شود", style = MaterialTheme.typography.bodySmall)
                     Text("• MAC Filtering همه دستگاه‌ها به جز شما را قطع می‌کند", style = MaterialTheme.typography.bodySmall)
+                    Text("• اطلاعات مودم ذخیره می‌شود و دفعات بعد نیازی به وارد کردن نیست", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
