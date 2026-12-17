@@ -29,7 +29,6 @@ object LanguageManager {
         context.resources.updateConfiguration(config, context.resources.displayMetrics)
     }
 
-    // ترجمه‌های ساده
     fun getString(context: Context, key: String): String {
         val lang = getLanguage(context)
         return when {
@@ -40,7 +39,7 @@ object LanguageManager {
 
     private fun getPersianString(key: String): String {
         return when (key) {
-            "app_name" -> "دکتر اینترنت ۲"
+            "app_name" -> "دکتر اینترنت"
             "start_test" -> "شروع تشخیص خط و مودم"
             "analyzing" -> "در حال آنالیز..."
             "history" -> "تاریخچه"
@@ -61,7 +60,7 @@ object LanguageManager {
 
     private fun getEnglishString(key: String): String {
         return when (key) {
-            "app_name" -> "Internet Doctor 2"
+            "app_name" -> "Internet Doctor"
             "start_test" -> "Start Network Diagnosis"
             "analyzing" -> "Analyzing..."
             "history" -> "History"
