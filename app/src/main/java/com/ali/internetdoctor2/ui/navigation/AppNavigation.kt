@@ -83,5 +83,13 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         ) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
+        // ✅ مسیر جدید برای حالت گیمر
+        composable(
+            "gamer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            GamerScreen(navController = navController)
+        }
     }
 }
