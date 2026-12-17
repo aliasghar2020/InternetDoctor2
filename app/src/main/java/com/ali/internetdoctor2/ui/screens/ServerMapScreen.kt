@@ -49,8 +49,7 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
 
             val servers = listOf(
                 TestServer.GOOGLE_DNS,
-                TestServer.CLOUDFLARE,
-                TestServer.OPEN_DNS
+                TestServer.CLOUDFLARE
             )
 
             servers.forEach { server ->
