@@ -3,5 +3,6 @@
     <style name="Theme.InternetDoctor" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#121212</item>
         <item name="android:statusBarColor">#001a33</item>
+        <item name="android:fontFamily">@font/vazirmatn_regular</item>
     </style>
 </resources>
