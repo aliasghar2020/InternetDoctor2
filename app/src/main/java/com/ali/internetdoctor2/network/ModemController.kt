@@ -21,7 +21,6 @@ data class ConnectedDevice(
 
 class ModemController {
 
-    // ✅ اتصال به مودم
     suspend fun connect(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             when (config.brand) {
@@ -35,7 +34,6 @@ class ModemController {
         }
     }
 
-    // ✅ بهینه‌سازی WiFi
     suspend fun optimizeWifi(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             when (config.brand) {
@@ -49,7 +47,6 @@ class ModemController {
         }
     }
 
-    // ✅ دریافت لیست دستگاه‌های متصل
     suspend fun getConnectedDevices(config: ModemConfig): Result<List<ConnectedDevice>> = withContext(Dispatchers.IO) {
         try {
             when (config.brand) {
@@ -63,7 +60,6 @@ class ModemController {
         }
     }
 
-    // ✅ فعال‌سازی MAC Filtering
     suspend fun enableMacFiltering(config: ModemConfig, allowedMac: String): Result<String> = withContext(Dispatchers.IO) {
         try {
             when (config.brand) {
@@ -77,7 +73,6 @@ class ModemController {
         }
     }
 
-    // ✅ غیرفعال‌سازی MAC Filtering
     suspend fun disableMacFiltering(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             when (config.brand) {
