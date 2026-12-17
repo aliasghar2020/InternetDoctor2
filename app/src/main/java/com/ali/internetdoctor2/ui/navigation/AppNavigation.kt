@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.ali.internetdoctor2.ui.screens.HistoryScreen
 import com.ali.internetdoctor2.ui.screens.MainScreen
+import com.ali.internetdoctor2.ui.screens.ModemListScreen
 import com.ali.internetdoctor2.ui.screens.ModemWebViewScreen
 import com.ali.internetdoctor2.ui.screens.ResultScreen
 import com.ali.internetdoctor2.viewmodel.MainViewModel
@@ -24,6 +25,9 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         }
         composable("history") {
             HistoryScreen(viewModel = viewModel, navController = navController)
+        }
+        composable("modem_list") {
+            ModemListScreen(navController = navController)
         }
         composable("modem_panel/{url}") { backStackEntry ->
             val url = backStackEntry.arguments?.getString("url") ?: "http://192.168.1.1"
