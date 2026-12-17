@@ -3,12 +3,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- دایره پس‌زمینه آبی تیره -->
     <path
-        android:fillColor="#3DDC84"
-        android:pathData="M0,0h108v108h-108z"/>
+        android:fillColor="#0066CC"
+        android:pathData="M54,54m-48,0a48,48 0,1 1,96 0a48,48 0,1 1,-96 0"/>
+    <!-- سپر سفید -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,27 L54,81 M27,54 L81,54"
-        android:strokeWidth="8"
-        android:strokeColor="#FFFFFF"/>
+        android:pathData="M54,28 L76,38 L76,62 C76,76 66,84 54,88 C42,84 32,76 32,62 L32,38 Z"/>
+    <!-- خط ضربان قلب (نماد سلامت شبکه) داخل سپر -->
+    <path
+        android:fillColor="#0066CC"
+        android:pathData="M40,58 L46,58 L50,48 L56,72 L60,58 L68,58"
+        android:strokeWidth="3"
+        android:strokeColor="#0066CC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
 </vector>
