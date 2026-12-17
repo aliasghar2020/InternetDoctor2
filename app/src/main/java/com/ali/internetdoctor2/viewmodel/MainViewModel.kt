@@ -1,34 +1,36 @@
-// در بالای فایل، بعد از import های موجود:
-import com.ali.internetdoctor2.network.AdvancedNetworkInfo
-import com.ali.internetdoctor2.network.ISPInfo
-import com.ali.internetdoctor2.network.DNSLeakResult
-import com.ali.internetdoctor2.network.NATType
+// در import ها:
+import com.ali.internetdoctor2.utils.PdfReportGenerator
+import com.ali.internetdoctor2.utils.LanguageManager
+import java.io.File
 
-// در کلاس MainViewModel، بعد از متغیرهای موجود:
-private val _ispInfo = MutableStateFlow<ISPInfo?>(null)
-val ispInfo: StateFlow<ISPInfo?> = _ispInfo
+// در کلاس MainViewModel:
+private val _language = MutableStateFlow("fa")
+val language: StateFlow<String> = _language
 
-private val _dnsLeakResult = MutableStateFlow<DNSLeakResult?>(null)
-val dnsLeakResult: StateFlow<DNSLeakResult?> = _dnsLeakResult
+private val _pdfFile = MutableStateFlow<File?>(null)
+val pdfFile: StateFlow<File?> = _pdfFile
 
-private val _hasIPv6 = MutableStateFlow(false)
-val hasIPv6: StateFlow<Boolean> = _hasIPv6
+init {
+    _language.value = LanguageManager.getLanguage(application)
+}
 
-private val _natType = MutableStateFlow<NATType?>(null)
-val natType: StateFlow<NATType?> = _natType
+fun changeLanguage(lang: String) {
+    _language.value = lang
+    LanguageManager.setLanguage(application, lang)
+}
 
-private val advancedNetworkInfo = AdvancedNetworkInfo(application)
-
-// متد جدید برای اجرای تمام تست‌های پیشرفته:
-fun runAdvancedTests() {
+fun exportPdf(result: DiagnosisResult) {
     viewModelScope.launch {
-        try {
-            _ispInfo.value = advancedNetworkInfo.getISPInfo()
-            _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
-            _hasIPv6.value = advancedNetworkInfo.testIPv6()
-            _natType.value = advancedNetworkInfo.detectNATType()
-        } catch (e: Exception) {
-            // خطا
-        }
+        val file = PdfReportGenerator.generateReport(
+            application,
+            result,
+            _history.value,
+            _language.value
+        )
+        _pdfFile.value = file
     }
+}
+
+fun clearPdfFile() {
+    _pdfFile.value = null
 }
