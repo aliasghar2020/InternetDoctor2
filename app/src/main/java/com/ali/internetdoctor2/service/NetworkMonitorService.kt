@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.ali.internetdoctor2.MainActivity
-import com.ali.internetdoctor2.R
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 import com.ali.internetdoctor2.data.TestServer
 import kotlinx.coroutines.*
@@ -20,13 +19,13 @@ class NetworkMonitorService : Service() {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var isMonitoring = false
+    private var monitorJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, createNotification("در حال مانیتورینگ شبکه..."))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -41,34 +40,40 @@ class NetworkMonitorService : Service() {
         if (isMonitoring) return
         isMonitoring = true
 
-        scope.launch {
+        // ایجاد اعلان foreground
+        val notification = createNotification("مانیتورینگ شبکه فعال شد")
+        startForeground(NOTIFICATION_ID, notification)
+
+        monitorJob = scope.launch {
             while (isMonitoring) {
                 try {
                     val analyzer = ProblemAnalyzer(applicationContext)
                     val result = analyzer.analyzeNetwork(TestServer.GOOGLE_DNS)
-                    
+
                     if (!result.isHealthy) {
                         showProblemNotification(result.summary)
                     }
-                    
-                    delay(5 * 60 * 1000) // هر ۵ دقیقه
                 } catch (e: Exception) {
-                    delay(60 * 1000)
+                    // خطا را نادیده بگیر
                 }
+
+                // هر ۵ دقیقه تست کن
+                delay(5 * 60 * 1000)
             }
         }
     }
 
     private fun stopMonitoring() {
         isMonitoring = false
-        scope.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        monitorJob?.cancel()
+        stopForeground(true)
         stopSelf()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         isMonitoring = false
+        monitorJob?.cancel()
         scope.cancel()
     }
 
@@ -82,15 +87,18 @@ class NetworkMonitorService : Service() {
                 description = "اعلان‌های مانیتورینگ کیفیت اینترنت"
             }
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(channel)
+            manager?.createNotificationChannel(channel)
         }
     }
 
     private fun createNotification(text: String): Notification {
         val intent = Intent(this, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent, PendingIntent.FLAG_IMMUTABLE
-        )
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else {
+            0
+        }
+        val pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("دکتر اینترنت ۲")
@@ -103,9 +111,12 @@ class NetworkMonitorService : Service() {
 
     private fun showProblemNotification(text: String) {
         val intent = Intent(this, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent, PendingIntent.FLAG_IMMUTABLE
-        )
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_IMMUTABLE
+        } else {
+            0
+        }
+        val pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("⚠️ افت کیفیت اینترنت")
@@ -117,7 +128,7 @@ class NetworkMonitorService : Service() {
             .build()
 
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(PROBLEM_NOTIFICATION_ID, notification)
+        manager?.notify(PROBLEM_NOTIFICATION_ID, notification)
     }
 
     companion object {
