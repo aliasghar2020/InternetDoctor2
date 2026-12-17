@@ -2,12 +2,11 @@ package com.ali.internetdoctor2.network
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.NetworkInterface
+import java.net.Socket
 import java.net.URL
 import org.json.JSONObject
 
@@ -58,10 +57,8 @@ class AdvancedNetworkInfo(private val context: Context) {
     // ✅ تست DNS Leak
     suspend fun testDNSLeak(): DNSLeakResult = withContext(Dispatchers.IO) {
         try {
-            // دریافت DNS سرورهای فعلی
             val dnsServers = getDNServers()
             
-            // بررسی اینکه آیا DNS سرورها عمومی هستند یا خالی
             val isLeaking = dnsServers.isEmpty() || dnsServers.any { 
                 it.contains("8.8.8.8") || it.contains("1.1.1.1") 
             }
@@ -103,7 +100,6 @@ class AdvancedNetworkInfo(private val context: Context) {
     // ✅ تشخیص نوع NAT (ساده‌شده)
     suspend fun detectNATType(): NATType = withContext(Dispatchers.IO) {
         try {
-            // تست با STUN server ساده
             val stunServers = listOf(
                 "stun.l.google.com:19302",
                 "stun1.l.google.com:19302"
@@ -112,7 +108,7 @@ class AdvancedNetworkInfo(private val context: Context) {
             var reachablePorts = 0
             for (server in stunServers) {
                 try {
-                    val socket = java.net.Socket()
+                    val socket = Socket()
                     socket.connect(java.net.InetSocketAddress(server.split(":")[0], 19302), 3000)
                     socket.close()
                     reachablePorts++
@@ -140,6 +136,7 @@ class AdvancedNetworkInfo(private val context: Context) {
         }
     }
 
+    // ✅ اصلاح شده: دریافت DNS سرورها با API صحیح اندروید
     private fun getDNServers(): List<String> {
         val dnsServers = mutableListOf<String>()
         try {
@@ -147,9 +144,16 @@ class AdvancedNetworkInfo(private val context: Context) {
             val activeNetwork = connectivityManager.activeNetwork ?: return dnsServers
             val networkCapabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return dnsServers
             
-            val dnsServersProperty = networkCapabilities.linkProperties?.dnsServers
-            dnsServersProperty?.forEach { dns ->
-                dnsServers.add(dns.hostAddress ?: "")
+            // ✅ استفاده از متد getLinkProperties() به جای property
+            val linkProperties = networkCapabilities.getLinkProperties()
+            if (linkProperties != null) {
+                val servers = linkProperties.dnsServers
+                for (dns in servers) {
+                    val address = dns.hostAddress
+                    if (address != null) {
+                        dnsServers.add(address)
+                    }
+                }
             }
         } catch (e: Exception) {
             // خطا
