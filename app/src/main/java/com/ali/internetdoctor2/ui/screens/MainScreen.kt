@@ -11,23 +11,15 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     Scaffold(topBar = { TopAppBar(title = { Text("دکتر اینترنت ۲") }) }) { paddingValues ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.BugReport, "Icon", modifier = Modifier.size(100.dp))
                 Spacer(Modifier.height(24.dp))
-                Button(
-                    onClick = { 
-                        viewModel.diagnoseNetwork()
-                        navController.navigate("result") 
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Button(onClick = { viewModel.diagnoseNetwork(); navController.navigate("result") }, modifier = Modifier.fillMaxWidth()) {
                     Text("شروع تشخیص خط و مودم")
                 }
             }
