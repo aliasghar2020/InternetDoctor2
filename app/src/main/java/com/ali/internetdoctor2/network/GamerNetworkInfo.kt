@@ -24,12 +24,16 @@ data class GamerTestResult(
 data class GamePingResult(
     val gameName: String,
     val ping: Long,
-    val status: String // "excellent", "good", "fair", "poor"
+    val status: String
+)
+
+data class NATType(
+    val type: String,
+    val description: String
 )
 
 class GamerNetworkInfo {
 
-    // سرورهای بازی‌های محبوب (IP واقعی سرورها)
     private val gameServers = listOf(
         GameServer("PUBG Mobile", "52.66.132.23", 80, "Middle East"),
         GameServer("Call of Duty Mobile", "13.107.246.45", 443, "Global"),
@@ -41,7 +45,6 @@ class GamerNetworkInfo {
         GameServer("Minecraft", "51.195.89.58", 25565, "Europe")
     )
 
-    // DNS سرورهای معروف
     private val dnsServers = listOf(
         "1.1.1.1" to "Cloudflare",
         "8.8.8.8" to "Google",
@@ -51,7 +54,6 @@ class GamerNetworkInfo {
     )
 
     suspend fun runGamerTest(): GamerTestResult = withContext(Dispatchers.IO) {
-        // تست پینگ بازی‌ها
         val gameResults = gameServers.map { server ->
             val ping = measurePing(server.host, server.port)
             val status = when {
@@ -63,11 +65,9 @@ class GamerNetworkInfo {
             GamePingResult(server.name, ping, status)
         }
 
-        // محاسبه امتیاز گیمینگ
         val avgPing = gameResults.map { it.ping }.average()
         val gamingScore = calculateGamingScore(avgPing, gameResults)
 
-        // پیدا کردن بهترین DNS
         var bestDns = "1.1.1.1"
         var bestDnsPing = 999L
         for ((dns, name) in dnsServers) {
@@ -78,10 +78,7 @@ class GamerNetworkInfo {
             }
         }
 
-        // تشخیص NAT
         val natType = detectNATType()
-
-        // پیشنهادات بهینه‌سازی
         val recommendations = generateRecommendations(avgPing, natType, gameResults)
 
         GamerTestResult(gameResults, gamingScore, bestDns, bestDnsPing, natType, recommendations)
@@ -114,7 +111,7 @@ class GamerNetworkInfo {
 
         val excellentCount = results.count { it.status == "excellent" }
         val goodCount = results.count { it.status == "good" }
-        val consistencyScore = ((excellentCount * 100 + goodCount * 75) / results.size).toInt()
+        val consistencyScore = ((excellentCount * 100 + goodCount * 75) / results.size)
 
         return (pingScore * 0.6 + consistencyScore * 0.4).toInt()
     }
@@ -129,8 +126,45 @@ class GamerNetworkInfo {
                     socket.connect(InetSocketAddress(server.split(":")[0], 19302), 3000)
                     socket.close()
                     reachable++
-                } catch (e: Exception) { }
+                } catch (e: Exception) {
+                    // fail
+                }
             }
             when {
                 reachable == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
-                reachable >
+                reachable > 0 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در برخی بازی‌ها مشکل داشته باشید")
+                else -> NATType("Symmetric NAT", "❌ بدترین نوع NAT - مشکلات زیاد در بازی و P2P")
+            }
+        } catch (e: Exception) {
+            NATType("نامشخص", "خطا در تشخیص")
+        }
+    }
+
+    private fun generateRecommendations(
+        avgPing: Double,
+        natType: NATType,
+        results: List<GamePingResult>
+    ): List<String> {
+        val recs = mutableListOf<String>()
+
+        if (avgPing > 100) {
+            recs.add("🔌 از کابل Ethernet به جای WiFi استفاده کنید")
+            recs.add("📶 به سرورهای نزدیک‌تر متصل شوید")
+        }
+
+        if (natType.type.contains("Symmetric")) {
+            recs.add("🌐 UPnP را در مودم فعال کنید")
+            recs.add("🔧 Port Forwarding برای بازی‌ها تنظیم کنید")
+        }
+
+        val poorGames = results.filter { it.status == "poor" }
+        if (poorGames.isNotEmpty()) {
+            recs.add("⚠️ بازی‌های ${poorGames.joinToString { it.gameName }} پینگ بالا دارند")
+        }
+
+        recs.add("💡 DNS سرور را به ${if (avgPing > 80) "Shecan یا Cloudflare" else "Cloudflare"} تغییر دهید")
+        recs.add("🚫 هنگام بازی، دانلود و استریم را متوقف کنید")
+
+        return recs
+    }
+}
