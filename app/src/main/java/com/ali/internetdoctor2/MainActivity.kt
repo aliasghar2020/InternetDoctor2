@@ -13,10 +13,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.ali.internetdoctor2.ui.navigation.AppNavigation
 import com.ali.internetdoctor2.ui.screens.SplashScreen
+import com.ali.internetdoctor2.utils.LanguageManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // اعمال زبان ذخیره‌شده
+        val savedLang = LanguageManager.getLanguage(this)
+        LanguageManager.applyLanguage(this, savedLang)
+        
         setContent {
             val isDark = isSystemInDarkTheme()
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
