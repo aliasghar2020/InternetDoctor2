@@ -2,6 +2,7 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.VpnService
@@ -50,10 +51,11 @@ fun ModemWebViewScreen(
         isVpnActive = isVpnConnected(context)
     }
 
-    // ✅ Timeout ۱۵ ثانیه‌ای برای لود نشدن
+    // ✅ Timeout ۱۵ ثانیه‌ای
     LaunchedEffect(reloadTrigger) {
         isLoading = true
         errorMessage = null
+
         val handler = Handler(Looper.getMainLooper())
         val timeoutRunnable = Runnable {
             if (isLoading) {
@@ -93,11 +95,11 @@ fun ModemWebViewScreen(
                 actions = {
                     IconButton(onClick = {
                         webView?.let { wv ->
-                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, "پنل مودم: ${wv.url}")
+                                putExtra(Intent.EXTRA_TEXT, "پنل مودم: ${wv.url}")
                             }
-                            context.startActivity(android.content.Intent.createChooser(intent, "اشتراک‌گذاری"))
+                            context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری"))
                         }
                     }) {
                         Icon(Icons.Default.Share, "اشتراک‌گذاری")
@@ -279,7 +281,6 @@ private fun isVpnConnected(context: Context): Boolean {
         for (network in networks) {
             val capabilities = connectivityManager.getNetworkCapabilities(network)
             if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
-                // بررسی اینکه VPN فعال است (نه فقط نصب)
                 if (VpnService.prepare(context) == null) {
                     return true
                 }
