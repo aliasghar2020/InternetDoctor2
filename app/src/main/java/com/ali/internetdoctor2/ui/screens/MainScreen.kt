@@ -1,6 +1,7 @@
 package com.ali.internetdoctor2.ui.screens
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -314,7 +317,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("modem_list") },
                     shape = AppShapes.CardShape,
-                    border = androidx.compose.foundation.BorderStroke(2.dp, AppColors.Primary.copy(alpha = 0.3f))
+                    border = BorderStroke(2.dp, AppColors.Primary.copy(alpha = 0.3f))
                 ) {
                     Row(
                         modifier = Modifier
