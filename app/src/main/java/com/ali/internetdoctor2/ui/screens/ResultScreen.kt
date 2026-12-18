@@ -2,25 +2,32 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NetworkWifi
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.PdfReportGenerator
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
@@ -32,9 +39,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val pdfMessage by viewModel.pdfMessage.collectAsState()
     val language by viewModel.language.collectAsState()
     val context = LocalContext.current
-    var visible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) { visible = true }
 
     LaunchedEffect(pdfMessage) {
         pdfMessage?.let {
@@ -50,74 +54,318 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("نتایج آنالیز") }) }) { paddingValues ->
-        result?.let { diagnosis ->
-            AnimatedVisibility(visible = visible, enter = fadeIn() + slideInVertically { -it }, modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
-                        null,
-                        tint = if (diagnosis.isHealthy) Color(0xFF4CAF50) else Color(0xFFF44336),
-                        modifier = Modifier.size(80.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(diagnosis.summary, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-
-                    diagnosis.suggestedSettings?.let { s ->
-                        Spacer(Modifier.height(24.dp))
-                        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("پیشنهاد بهینه‌سازی مودم:", style = MaterialTheme.typography.titleMedium)
-                                Spacer(Modifier.height(8.dp))
-                                Text("• کانال WiFi: ${s.channel}")
-                                Text("• عرض باند: ${s.channelWidth}")
-                                Text("• حالت MIMO: ${s.mimoMode}")
-                                Text("• حالت بی‌سیم: ${s.wirelessMode}")
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = {
-                        val shareText = buildString {
-                            append("نتایج تست اینترنت:\n\n").append(diagnosis.summary)
-                            diagnosis.suggestedSettings?.let {
-                                append("\n\nپیشنهاد مودم:\nکانال: ${it.channel}\nعرض باند: ${it.channelWidth}\nMIMO: ${it.mimoMode}\nحالت: ${it.wirelessMode}")
-                            }
-                        }
-                        val intent = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, shareText) }
-                        context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("اشتراک‌گذاری نتایج")
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = { viewModel.exportPdf(diagnosis) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                    ) {
-                        Icon(Icons.Default.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text("خروجی و اشتراک‌گذاری PDF")
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { viewModel.changeLanguage(if (language == "fa") "en" else "fa") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Language, null); Spacer(Modifier.width(8.dp)); Text(if (language == "fa") "English" else "فارسی")
-                    }
-
-                    Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { navController.popBackStack() }, modifier = Modifier.weight(1f)) { Text("بازگشت") }
-                        Button(onClick = { navController.navigate("modem_list") }, modifier = Modifier.weight(1f)) { Text("پنل مودم") }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("نتایج آنالیز", fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.CheckCircle, null)
                     }
                 }
+            )
+        }
+    ) { paddingValues ->
+        result?.let { diagnosis ->
+            val quality = diagnosis.quality
+            val gradient = if (diagnosis.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
+            val statusIcon = if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning
+            val statusText = if (diagnosis.isHealthy) "شبکه سالم" else "مشکل شناسایی شد"
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // ========== کارت وضعیت اصلی ==========
+                AnimatedCard(index = 0) {
+                    GradientCard(gradient = gradient, modifier = Modifier.fillMaxWidth(), elevation = 12.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                statusIcon,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(56.dp)
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    statusText,
+                                    color = Color.White,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    if (diagnosis.isHealthy) "✅ همه چیز عالی است" else "⚠️ نیاز به بررسی",
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ========== کارت‌های آماری ==========
+                quality?.let { q ->
+                    AnimatedCard(index = 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            StatCard(
+                                icon = Icons.Default.Timer,
+                                value = "${q.pingMs}",
+                                unit = "ms",
+                                label = "پینگ",
+                                gradient = AppGradients.BlueGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                icon = Icons.Default.Speed,
+                                value = "${q.downloadSpeedMbps}",
+                                unit = "Mbps",
+                                label = "دانلود",
+                                gradient = AppGradients.SuccessGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    AnimatedCard(index = 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            StatCard(
+                                icon = Icons.Default.Download,
+                                value = "${q.uploadSpeedMbps}",
+                                unit = "Mbps",
+                                label = "آپلود",
+                                gradient = AppGradients.PurpleGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                icon = Icons.Default.NetworkWifi,
+                                value = "${q.signalStrengthDbm}",
+                                unit = "dBm",
+                                label = "سیگنال",
+                                gradient = AppGradients.TealGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    AnimatedCard(index = 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            StatCard(
+                                icon = Icons.Default.Warning,
+                                value = "${q.packetLossPercent}",
+                                unit = "%",
+                                label = "افت بسته",
+                                gradient = AppGradients.WarningGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                icon = Icons.Default.SignalCellularAlt,
+                                value = "${q.jitterMs}",
+                                unit = "ms",
+                                label = "جیتر",
+                                gradient = AppGradients.PinkGradient,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // ========== خلاصه ==========
+                AnimatedCard(index = 4) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "📋 خلاصه نتایج",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                diagnosis.summary,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+
+                // ========== پیشنهاد بهینه‌سازی ==========
+                diagnosis.suggestedSettings?.let { s ->
+                    AnimatedCard(index = 5) {
+                        GradientCard(gradient = AppGradients.WarningGradient, modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Settings,
+                                    null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "پیشنهاد بهینه‌سازی مودم",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            SuggestionRow("کانال WiFi", s.channel.toString())
+                            SuggestionRow("عرض باند", s.channelWidth)
+                            SuggestionRow("حالت MIMO", s.mimoMode)
+                            SuggestionRow("حالت بی‌سیم", s.wirelessMode)
+                        }
+                    }
+                }
+
+                // ========== دکمه‌های عملیات ==========
+                AnimatedCard(index = 6) {
+                    GradientButton(
+                        onClick = {
+                            val shareText = buildString {
+                                append("📊 نتایج تست اینترنت:\n\n").append(diagnosis.summary)
+                                diagnosis.suggestedSettings?.let {
+                                    append("\n\nپیشنهاد مودم:\nکانال: ${it.channel}\nعرض باند: ${it.channelWidth}")
+                                }
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+                        },
+                        gradient = AppGradients.BlueGradient,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Share, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("اشتراک‌گذاری نتایج", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                AnimatedCard(index = 7) {
+                    GradientButton(
+                        onClick = { viewModel.exportPdf(diagnosis) },
+                        gradient = AppGradients.PurpleGradient,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("خروجی PDF", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                AnimatedCard(index = 8) {
+                    OutlinedButton(
+                        onClick = { viewModel.changeLanguage(if (language == "fa") "en" else "fa") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.ButtonShape
+                    ) {
+                        Icon(Icons.Default.Language, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (language == "fa") "Switch to English" else "تغییر به فارسی")
+                    }
+                }
+
+                // ========== دکمه‌های پایین ==========
+                AnimatedCard(index = 9) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { navController.popBackStack() },
+                            modifier = Modifier.weight(1f),
+                            shape = AppShapes.ButtonShape
+                        ) { Text("بازگشت") }
+                        Button(
+                            onClick = { navController.navigate("modem_list") },
+                            modifier = Modifier.weight(1f),
+                            shape = AppShapes.ButtonShape
+                        ) { Text("پنل مودم") }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
             }
-        } ?: Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } ?: Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    }
+}
+
+// ========== کارت آماری ==========
+@Composable
+fun StatCard(
+    icon: ImageVector,
+    value: String,
+    unit: String,
+    label: String,
+    gradient: Brush,
+    modifier: Modifier = Modifier
+) {
+    GradientCard(
+        gradient = gradient,
+        modifier = modifier,
+        elevation = 6.dp
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                value,
+                color = Color.White,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                unit,
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 12.sp
+            )
+        }
+        Text(
+            label,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp
+        )
+    }
+}
+
+// ========== ردیف پیشنهاد ==========
+@Composable
+fun SuggestionRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text("• $label", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+        Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
