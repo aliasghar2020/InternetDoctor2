@@ -8,10 +8,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,6 +25,7 @@ import com.ali.internetdoctor2.network.GamerTestResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
 import com.ali.internetdoctor2.network.GamePingResult
 import com.ali.internetdoctor2.network.NATType
+import com.ali.internetdoctor2.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,7 +43,13 @@ fun GamerScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("🎮 حالت گیمر") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.EmojiEvents, null, tint = AppColors.Purple)
+                        Spacer(Modifier.width(8.dp))
+                        Text("حالت گیمر", fontWeight = FontWeight.Bold)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
@@ -57,7 +69,7 @@ fun GamerScreen(navController: NavController) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = AppColors.Purple)
                     Spacer(Modifier.height(16.dp))
                     Text("در حال تست سرورهای بازی...")
                 }
@@ -70,11 +82,36 @@ fun GamerScreen(navController: NavController) {
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        GamingScoreCard(result.gamingScore)
-                        GameResultsCard(result.gameResults)
-                        BestDnsCard(result.bestDns, result.bestDnsPing)
-                        NatTypeCard(result.natType)
-                        RecommendationsCard(result.recommendations)
+                        // کارت امتیاز گیمینگ
+                        AnimatedCard(index = 0) {
+                            GradientCard(
+                                gradient = AppGradients.PurpleGradient,
+                                modifier = Modifier.fillMaxWidth(),
+                                elevation = 12.dp
+                            ) {
+                                GamingScoreContent(result.gamingScore)
+                            }
+                        }
+
+                        // کارت پینگ بازی‌ها
+                        AnimatedCard(index = 1) {
+                            GameResultsCard(result.gameResults)
+                        }
+
+                        // کارت بهترین DNS
+                        AnimatedCard(index = 2) {
+                            BestDnsCard(result.bestDns, result.bestDnsPing)
+                        }
+
+                        // کارت NAT Type
+                        AnimatedCard(index = 3) {
+                            NatTypeCard(result.natType)
+                        }
+
+                        // کارت پیشنهادات
+                        AnimatedCard(index = 4) {
+                            RecommendationsCard(result.recommendations)
+                        }
                     }
                 }
             }
@@ -83,47 +120,47 @@ fun GamerScreen(navController: NavController) {
 }
 
 @Composable
-fun GamingScoreCard(score: Int) {
+fun GamingScoreContent(score: Int) {
     val animatedScore = remember { Animatable(0f) }
 
     LaunchedEffect(score) {
         animatedScore.animateTo(score.toFloat(), tween(1500))
     }
 
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(
-                Icons.Default.EmojiEvents,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(48.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text("امتیاز گیمینگ", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "${animatedScore.value.toInt()}/100",
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when {
-                    score >= 80 -> "🏆 عالی - آماده بازی حرفه‌ای"
-                    score >= 60 -> "✅ خوب - بازی روان"
-                    score >= 40 -> "⚠️ متوسط - ممکن است لگ داشته باشید"
-                    else -> "❌ ضعیف - نیاز به بهینه‌سازی"
-                },
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
+        Icon(
+            Icons.Default.EmojiEvents,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(56.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "امتیاز گیمینگ",
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 14.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "${animatedScore.value.toInt()}/100",
+            fontSize = 56.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            when {
+                score >= 80 -> "🏆 عالی - آماده بازی حرفه‌ای"
+                score >= 60 -> "✅ خوب - بازی روان"
+                score >= 40 -> "⚠️ متوسط - ممکن است لگ داشته باشید"
+                else -> "❌ ضعیف - نیاز به بهینه‌سازی"
+            },
+            color = Color.White,
+            fontSize = 13.sp
+        )
     }
 }
 
@@ -131,21 +168,47 @@ fun GamingScoreCard(score: Int) {
 fun GameResultsCard(results: List<GamePingResult>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = AppShapes.CardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("🎮 پینگ بازی‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    icon = Icons.Default.Speed,
+                    backgroundColor = AppColors.Purple,
+                    iconColor = AppColors.Purple,
+                    size = 40.dp
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "🎮 پینگ بازی‌ها",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(16.dp))
 
-            results.forEach { result ->
+            results.forEachIndexed { index, result ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(result.gameName, style = MaterialTheme.typography.bodyLarge)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${result.ping}ms", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${result.ping}ms",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = when (result.status) {
+                                "excellent" -> AppColors.Success
+                                "good" -> AppColors.Primary
+                                "fair" -> AppColors.Warning
+                                else -> AppColors.Error
+                            }
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when (result.status) {
@@ -154,11 +217,15 @@ fun GameResultsCard(results: List<GamePingResult>) {
                                 "fair" -> "⚠️"
                                 else -> "❌"
                             },
-                            fontSize = 20.sp
+                            fontSize = 18.sp
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                if (index < results.size - 1) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                }
             }
         }
     }
@@ -166,38 +233,90 @@ fun GameResultsCard(results: List<GamePingResult>) {
 
 @Composable
 fun BestDnsCard(dns: String, ping: Long) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    GradientCard(
+        gradient = AppGradients.TealGradient,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("🌐 بهترین DNS برای گیم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text(dns, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(4.dp))
-            Text("پینگ: ${ping}ms", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.Public,
+                null,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "🌐 بهترین DNS برای گیم",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    dns,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "${ping}ms",
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "پینگ",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 }
 
 @Composable
 fun NatTypeCard(natType: NATType) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (natType.type.contains("Full Cone"))
-                MaterialTheme.colorScheme.tertiaryContainer
-            else
-                MaterialTheme.colorScheme.errorContainer
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("🔍 نوع NAT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text(natType.type, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(4.dp))
-            Text(natType.description, style = MaterialTheme.typography.bodyMedium)
+    val gradient = if (natType.type.contains("Full Cone"))
+        AppGradients.SuccessGradient
+    else if (natType.type.contains("Restricted"))
+        AppGradients.WarningGradient
+    else
+        AppGradients.ErrorGradient
+
+    GradientCard(gradient = gradient, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.Tune,
+                null,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    "🔍 نوع NAT",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    natType.type,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            natType.description,
+            color = Color.White,
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
@@ -205,18 +324,40 @@ fun NatTypeCard(natType: NATType) {
 fun RecommendationsCard(recommendations: List<String>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = AppShapes.CardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("💡 پیشنهادات بهینه‌سازی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    icon = Icons.Default.Warning,
+                    backgroundColor = AppColors.Warning,
+                    iconColor = AppColors.Warning,
+                    size = 40.dp
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "💡 پیشنهادات بهینه‌سازی",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Spacer(Modifier.height(12.dp))
 
             recommendations.forEach { rec ->
-                Text(
-                    "• $rec",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text("• ", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        rec,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
