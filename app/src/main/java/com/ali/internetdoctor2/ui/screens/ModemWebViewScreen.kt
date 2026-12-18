@@ -51,13 +51,17 @@ fun ModemWebViewScreen(
         isVpnActive = isVpnConnected(context)
     }
 
-    // ✅ Timeout ۱۵ ثانیه‌ای
+    // ✅ Timeout ۱۵ ثانیه‌ای برای لود نشدن
     LaunchedEffect(reloadTrigger) {
         isLoading = true
         errorMessage = null
+        webView?.loadUrl(gatewayUrl)
+    }
 
-        val handler = Handler(Looper.getMainLooper())
-        val timeoutRunnable = Runnable {
+    // ✅ ✅ اصلاح مهم: DisposableEffect در سطح Composable (نه داخل LaunchedEffect)
+    val timeoutHandler = remember { Handler(Looper.getMainLooper()) }
+    val timeoutRunnable = remember {
+        Runnable {
             if (isLoading) {
                 isLoading = false
                 errorMessage = if (isVpnActive) {
@@ -72,14 +76,17 @@ fun ModemWebViewScreen(
                 }
             }
         }
-        handler.postDelayed(timeoutRunnable, 15000)
+    }
 
-        webView?.loadUrl(gatewayUrl)
+    LaunchedEffect(reloadTrigger) {
+        timeoutHandler.removeCallbacks(timeoutRunnable)
+        timeoutHandler.postDelayed(timeoutRunnable, 15000)
+    }
 
-        DisposableEffect(Unit) {
-            onDispose {
-                handler.removeCallbacks(timeoutRunnable)
-            }
+    DisposableEffect(Unit) {
+        onDispose {
+            timeoutHandler.removeCallbacks(timeoutRunnable)
+            webView?.destroy()
         }
     }
 
@@ -273,7 +280,7 @@ fun ModemWebViewScreen(
     }
 }
 
-// ✅ تابع تشخیص VPN فعال
+// ✅ تابع غیر Composable - در خارج از تابع Composable تعریف شده
 private fun isVpnConnected(context: Context): Boolean {
     return try {
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -281,9 +288,7 @@ private fun isVpnConnected(context: Context): Boolean {
         for (network in networks) {
             val capabilities = connectivityManager.getNetworkCapabilities(network)
             if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
-                if (VpnService.prepare(context) == null) {
-                    return true
-                }
+                return true
             }
         }
         false
