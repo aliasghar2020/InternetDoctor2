@@ -1,92 +1,119 @@
 package com.ali.internetdoctor2.ui.screens
 
-import android.content.Intent
-import android.graphics.Bitmap
-import android.net.Uri
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
 import android.webkit.CookieManager
-import android.webkit.HttpAuthHandler
-import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.navigation.NavController
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun ModemWebViewScreen(gatewayUrl: String) {
+fun ModemWebViewScreen(
+    gatewayUrl: String,
+    navController: NavController
+) {
     val context = LocalContext.current
-    var showLoginDialog by remember { mutableStateOf(false) }
-    var authHandler by remember { mutableStateOf<HttpAuthHandler?>(null) }
-    var authHost by remember { mutableStateOf("مودم") }
     var isLoading by remember { mutableStateOf(true) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var authFailed by remember { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isVpnActive by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var reloadTrigger by remember { mutableStateOf(0) }
 
-    val commonCredentials = listOf(
-        "admin" to "admin",
-        "admin" to "1234",
-        "admin" to "password",
-        "admin" to "12345",
-        "root" to "admin",
-        "root" to "root",
-        "user" to "user"
-    )
+    // ✅ بررسی وضعیت VPN
+    LaunchedEffect(Unit) {
+        isVpnActive = isVpnConnected(context)
+    }
+
+    // ✅ Timeout ۱۵ ثانیه‌ای برای لود نشدن
+    LaunchedEffect(reloadTrigger) {
+        isLoading = true
+        errorMessage = null
+        val handler = Handler(Looper.getMainLooper())
+        val timeoutRunnable = Runnable {
+            if (isLoading) {
+                isLoading = false
+                errorMessage = if (isVpnActive) {
+                    "⚠️ VPN فعال است و مانع اتصال به مودم می‌شود.\n\n" +
+                    "✅ راه‌حل: VPN را خاموش کنید و دوباره تلاش کنید."
+                } else {
+                    "❌ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
+                    "دلایل احتمالی:\n" +
+                    "• به وای‌فای مودم متصل نیستید\n" +
+                    "• IP مودم اشتباه است\n" +
+                    "• مودم خاموش یا ریست شده"
+                }
+            }
+        }
+        handler.postDelayed(timeoutRunnable, 15000)
+
+        webView?.loadUrl(gatewayUrl)
+
+        DisposableEffect(Unit) {
+            onDispose {
+                handler.removeCallbacks(timeoutRunnable)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("پنل مودم") },
-                actions = {
-                    // ✅ دکمه باز کردن در مرورگر (راه‌حل جایگزین)
-                    IconButton(onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
-                        context.startActivity(intent)
-                    }) {
-                        Icon(Icons.Default.OpenInBrowser, "باز کردن در مرورگر")
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.ArrowBack, "بازگشت")
                     }
-                    // ✅ دکمه پاک کردن کش
+                },
+                actions = {
                     IconButton(onClick = {
-                        CookieManager.getInstance().removeAllCookies(null)
-                        webViewRef?.clearCache(true)
-                        webViewRef?.clearHistory()
-                        authFailed = false
-                        loadError = null
-                        isLoading = true
-                        webViewRef?.loadUrl(gatewayUrl)
+                        webView?.let { wv ->
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, "پنل مودم: ${wv.url}")
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "اشتراک‌گذاری"))
+                        }
+                    }) {
+                        Icon(Icons.Default.Share, "اشتراک‌گذاری")
+                    }
+                    IconButton(onClick = {
+                        webView?.let { wv ->
+                            wv.clearCache(true)
+                            wv.clearHistory()
+                            CookieManager.getInstance().removeAllCookies(null)
+                            reloadTrigger++
+                        }
                     }) {
                         Icon(Icons.Default.Delete, "پاک کردن کش")
                     }
-                    // ✅ دکمه تلاش مجدد
-                    IconButton(onClick = {
-                        authFailed = false
-                        loadError = null
-                        isLoading = true
-                        webViewRef?.loadUrl(gatewayUrl)
-                    }) {
-                        Icon(Icons.Default.Refresh, "تلاش مجدد")
+                    IconButton(onClick = { reloadTrigger++ }) {
+                        Icon(Icons.Default.Refresh, "بارگذاری مجدد")
                     }
                 }
             )
@@ -97,28 +124,62 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // ✅ هشدار VPN در بالای صفحه
+            if (isVpnActive && errorMessage == null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFF3CD)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = Color(0xFF856404)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "⚠️ VPN فعال است! برای دسترسی به مودم، VPN را خاموش کنید.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF856404),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            // ✅ نمایش WebView
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageStarted(
-                                view: WebView?, url: String?, favicon: Bitmap?
-                            ) {
-                                isLoading = true
-                                loadError = null
-                            }
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            loadWithOverviewMode = true
+                            useWideViewPort = true
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_DEFAULT
+                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                            allowFileAccess = true
+                            allowContentAccess = true
+                        }
 
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                        webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 isLoading = false
-                            }
-
-                            // ✅ مدیریت SSL errors (حل مشکل صفحه سفید)
-                            override fun onReceivedSslError(
-                                view: WebView?,
-                                handler: SslErrorHandler?,
-                                error: android.net.http.SslError?
-                            ) {
-                                handler?.proceed() // ادامه با وجود SSL error
+                                errorMessage = null
                             }
 
                             override fun onReceivedError(
@@ -126,243 +187,106 @@ fun ModemWebViewScreen(gatewayUrl: String) {
                                 request: WebResourceRequest?,
                                 error: WebResourceError?
                             ) {
-                                isLoading = false
-                                loadError = "❌ خطا در اتصال به مودم\n" +
-                                        "• اطمینان حاصل کنید به وای‌فای مودم متصل هستید\n" +
-                                        "• آدرس مودم را بررسی کنید\n" +
-                                        "• یا از دکمه 'باز کردن در مرورگر' استفاده کنید"
-                            }
-
-                            override fun onReceivedHttpAuthRequest(
-                                view: WebView?,
-                                handler: HttpAuthHandler?,
-                                host: String?,
-                                realm: String?
-                            ) {
-                                authHandler = handler
-                                authHost = host ?: "مودم"
-                                isLoading = false
-                                showLoginDialog = true
+                                if (request?.isForMainFrame == true) {
+                                    isLoading = false
+                                    errorMessage = if (isVpnActive) {
+                                        "⚠️ VPN مانع اتصال به مودم است.\n\n" +
+                                        "✅ VPN را خاموش کنید و دکمه بارگذاری مجدد را بزنید."
+                                    } else {
+                                        "❌ خطا در اتصال به مودم:\n${error?.description}\n\n" +
+                                        "بررسی کنید:\n" +
+                                        "• به وای‌فای مودم متصل هستید؟\n" +
+                                        "• IP مودم درست است؟"
+                                    }
+                                }
                             }
                         }
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        settings.setSupportZoom(true)
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-                        loadUrl(gatewayUrl)
-                        webViewRef = this
+
+                        webView = this
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
 
-            if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            // ✅ نمایش پیشرفت‌نما
+            if (isLoading && errorMessage == null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 60.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(16.dp))
-                        Text("در حال بارگذاری پنل مودم...")
-                    }
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text("در حال بارگذاری پنل مودم...")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "اگر بیش از ۱۵ ثانیه طول کشید، VPN را خاموش کنید",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            loadError?.let { error ->
-                if (!showLoginDialog) {
-                    Card(
+            // ✅ نمایش پیام خطا
+            errorMessage?.let { error ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .align(Alignment.Center),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                error,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(gatewayUrl))
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.OpenInBrowser, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("باز کردن در مرورگر Chrome")
-                            }
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = { reloadTrigger++ }) {
+                            Icon(Icons.Default.Refresh, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("تلاش مجدد")
                         }
                     }
                 }
             }
         }
-    }
-
-    if (showLoginDialog) {
-        LoginDialog(
-            host = authHost,
-            failedAttempt = authFailed,
-            commonCredentials = commonCredentials,
-            onLogin = { username, password ->
-                webViewRef?.setHttpAuthUsernamePassword(
-                    authHost, "admin", username, password
-                )
-                authFailed = true
-                authHandler?.proceed(username, password)
-                showLoginDialog = false
-                isLoading = true
-            },
-            onRetryWithDifferent = {
-                webViewRef?.clearCache(true)
-                authFailed = false
-                showLoginDialog = true
-            },
-            onCancel = {
-                authHandler?.cancel()
-                showLoginDialog = false
-                isLoading = false
-                authFailed = false
-            }
-        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun LoginDialog(
-    host: String,
-    failedAttempt: Boolean,
-    commonCredentials: List<Pair<String, String>>,
-    onLogin: (String, String) -> Unit,
-    onRetryWithDifferent: () -> Unit,
-    onCancel: () -> Unit
-) {
-    var username by remember { mutableStateOf("admin") }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("ورود به پنل مودم") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (failedAttempt) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                "❌ نام کاربری یا رمز عبور اشتباه بود",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            TextButton(onClick = onRetryWithDifferent) {
-                                Text("تلاش با رمز دیگر")
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        "نام کاربری و رمز عبور مودم ($host) را وارد کنید:",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+// ✅ تابع تشخیص VPN فعال
+private fun isVpnConnected(context: Context): Boolean {
+    return try {
+        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val networks = connectivityManager.allNetworks
+        for (network in networks) {
+            val capabilities = connectivityManager.getNetworkCapabilities(network)
+            if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+                // بررسی اینکه VPN فعال است (نه فقط نصب)
+                if (VpnService.prepare(context) == null) {
+                    return true
                 }
-
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("نام کاربری") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // ✅ فیلد رمز با دکمه چشم واضح
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("رمز عبور") },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible)
-                        VisualTransformation.None
-                    else
-                        PasswordVisualTransformation(),
-                    trailingIcon = {
-                        // ✅ دکمه چشم با پس‌زمینه و آیکون بزرگتر
-                        Box(
-                            modifier = Modifier
-                                .padding(4.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { passwordVisible = !passwordVisible }
-                                .padding(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (passwordVisible) 
-                                    Icons.Default.VisibilityOff 
-                                else 
-                                    Icons.Default.Visibility,
-                                contentDescription = if (passwordVisible) "مخفی کردن رمز" else "نمایش رمز",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    "⚡ ورود سریع با رمزهای رایج:",
-                    style = MaterialTheme.typography.labelLarge
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    commonCredentials.forEach { (user, pass) ->
-                        SuggestionChip(
-                            onClick = { onLogin(user, pass) },
-                            label = { Text("$user/$pass") }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "💡 اگر هیچ‌کدام کار نکرد:\n" +
-                    "۱. برچسب پشت مودم را چک کنید\n" +
-                    "۲. با پشتیبانی ISP تماس بگیرید\n" +
-                    "۳. دکمه Reset پشت مودم را ۱۰ ثانیه نگه دارید",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onLogin(username, password) }) {
-                Text("ورود")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel) {
-                Text("انصراف")
             }
         }
-    )
+        false
+    } catch (e: Exception) {
+        false
+    }
 }
