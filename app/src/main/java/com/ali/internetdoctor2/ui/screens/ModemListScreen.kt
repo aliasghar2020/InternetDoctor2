@@ -2,44 +2,36 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.net.Uri
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.data.ModemIp
-import com.ali.internetdoctor2.network.NetworkInfoProvider
+import com.ali.internetdoctor2.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModemListScreen(navController: NavController) {
-    val context = LocalContext.current
-    val networkInfoProvider = remember { NetworkInfoProvider(context) }
-    val gatewayIp = remember { networkInfoProvider.getGatewayIp() ?: "192.168.1.1" }
-
-    val modemIps = listOf(
-        ModemIp("آی‌پی پیش‌فرض مودم شما", gatewayIp),
-        ModemIp("D-Link / Tenda", "192.168.1.1"),
-        ModemIp("TP-Link", "192.168.0.1"),
-        ModemIp("Huawei", "192.168.100.1"),
-        ModemIp("Zyxel", "192.168.1.1"),
-        ModemIp("Cisco", "192.168.1.1"),
-        ModemIp("Netgear", "192.168.0.1"),
-        ModemIp("Linksys", "192.168.1.1"),
-        ModemIp("Asus", "192.168.1.1")
-    )
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("انتخاب مودم") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Router, null, tint = AppColors.Primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("پنل مودم", fontWeight = FontWeight.Bold)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
@@ -48,53 +40,125 @@ fun ModemListScreen(navController: NavController) {
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(modemIps) { modem ->
-                Card(
-                    onClick = {
-                        // ✅ اصلاح: کدگذاری URL برای حذف کاراکتر /
-                        val url = "http://${modem.ip}"
-                        val encodedUrl = Uri.encode(url)
-                        navController.navigate("modem_panel/$encodedUrl")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+            // هدر
+            AnimatedCard(index = 0) {
+                GradientCard(
+                    gradient = AppGradients.BlueGradient,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        "🌐 انتخاب مودم",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "برای دسترسی به تنظیمات مودم، یکی از گزینه‌های زیر را انتخاب کنید",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            val modems = listOf(
+                "192.168.1.1" to "مودم پیش‌فرض (TP-Link/D-Link)",
+                "192.168.0.1" to "مودم D-Link/Netgear",
+                "192.168.100.1" to "مودم Huawei/ZTE",
+                "10.0.0.1" to "مودم Zyxel/ASUS"
+            )
+
+            modems.forEachIndexed { index, (ip, name) ->
+                AnimatedCard(index = index + 1) {
+                    Surface(
+                        onClick = {
+                            val encodedUrl = Uri.encode("http://$ip")
+                            navController.navigate("modem_panel/$encodedUrl")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        shadowElevation = 4.dp
                     ) {
-                        Icon(
-                            Icons.Default.Language,
-                            null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                modem.name,
-                                style = MaterialTheme.typography.titleMedium
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(AppGradients.BlueGradient)
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Language,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
                             )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    name,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    ip,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp
+                                )
+                            }
                             Text(
-                                modem.ip,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                "←",
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
             }
+
+            // نکته مهم
+            AnimatedCard(index = 5) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Warning,
+                            null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "⚠️ نکته مهم",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "برای دسترسی به مودم باید:\n• به وای‌فای مودم متصل باشید\n• VPN خاموش باشد\n• IP مودم را بدانید",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
