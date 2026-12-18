@@ -184,8 +184,10 @@ fun ChartCard(title: String, values: List<Float>) {
                 )
 
                 val path = Path()
+                // ✅ اصلاح: تبدیل size به Float قبل از coerceAtLeast
+                val sizeFloat = (values.size - 1).toFloat().coerceAtLeast(1f)
                 val points = values.mapIndexed { index, value ->
-                    val x = padding + (index.toFloat() / (values.size - 1).coerceAtLeast(1f)) * chartWidth
+                    val x = padding + (index.toFloat() / sizeFloat) * chartWidth
                     val normalizedValue = (value - minValue) / range
                     val y = height - padding - normalizedValue * chartHeight
                     Offset(x, y)
