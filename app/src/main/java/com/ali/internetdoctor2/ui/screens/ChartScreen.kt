@@ -73,7 +73,6 @@ fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // کارت آمار کلی
                 AnimatedCard(index = 0) {
                     GradientCard(
                         gradient = AppGradients.SuccessGradient,
@@ -101,29 +100,23 @@ fun ChartScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // نمودار پینگ
                 AnimatedCard(index = 1) {
                     ChartCard(
                         title = "📈 روند پینگ (ms)",
-                        gradient = AppGradients.BlueGradient,
                         values = history.map { it.pingMs.toFloat() }
                     )
                 }
 
-                // نمودار دانلود
                 AnimatedCard(index = 2) {
                     ChartCard(
                         title = "📥 روند دانلود (Mbps)",
-                        gradient = AppGradients.SuccessGradient,
                         values = history.map { it.downloadSpeed.toFloat() }
                     )
                 }
 
-                // نمودار سیگنال
                 AnimatedCard(index = 3) {
                     ChartCard(
                         title = "📶 روند سیگنال (dBm)",
-                        gradient = AppGradients.PurpleGradient,
                         values = history.map { it.signalDbm.toFloat() }
                     )
                 }
@@ -152,7 +145,7 @@ fun ChartStat(label: String, value: String) {
 }
 
 @Composable
-fun ChartCard(title: String, gradient: androidx.compose.ui.graphics.Brush, values: List<Float>) {
+fun ChartCard(title: String, values: List<Float>) {
     if (values.isEmpty()) return
 
     val maxValue = values.maxOrNull() ?: 0f
@@ -179,11 +172,10 @@ fun ChartCard(title: String, gradient: androidx.compose.ui.graphics.Brush, value
             ) {
                 val width = size.width
                 val height = size.height
-                val padding = 16.dp.toPx()
+                val padding = 16f
                 val chartWidth = width - padding * 2
                 val chartHeight = height - padding * 2
 
-                // خط پایه
                 drawLine(
                     color = Color.LightGray.copy(alpha = 0.3f),
                     start = Offset(padding, height - padding),
@@ -191,7 +183,6 @@ fun ChartCard(title: String, gradient: androidx.compose.ui.graphics.Brush, value
                     strokeWidth = 2f
                 )
 
-                // خط نمودار
                 val path = Path()
                 val points = values.mapIndexed { index, value ->
                     val x = padding + (index.toFloat() / (values.size - 1).coerceAtLeast(1f)) * chartWidth
@@ -208,19 +199,18 @@ fun ChartCard(title: String, gradient: androidx.compose.ui.graphics.Brush, value
                     drawPath(
                         path = path,
                         color = AppColors.Primary,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                        style = Stroke(width = 3f, cap = StrokeCap.Round)
                     )
 
-                    // نقاط
                     points.forEach { point ->
                         drawCircle(
                             color = AppColors.Primary,
-                            radius = 6.dp.toPx(),
+                            radius = 6f,
                             center = point
                         )
                         drawCircle(
                             color = Color.White,
-                            radius = 3.dp.toPx(),
+                            radius = 3f,
                             center = point
                         )
                     }
