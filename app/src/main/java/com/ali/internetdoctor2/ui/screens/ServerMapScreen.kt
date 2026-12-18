@@ -5,15 +5,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.TestServer
+import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,7 +29,13 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("سرورهای تست") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Public, null, tint = AppColors.Primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("سرورهای تست", fontWeight = FontWeight.Bold)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
@@ -41,61 +52,87 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "سرور مورد نظر را برای تست انتخاب کنید:",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold
-            )
+            // هدر
+            AnimatedCard(index = 0) {
+                GradientCard(
+                    gradient = AppGradients.BlueGradient,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "🌐 سرور مورد نظر را انتخاب کنید",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "انتخاب سرور نزدیک‌تر = پینگ کمتر و نتایج دقیق‌تر",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 12.sp
+                    )
+                }
+            }
 
             val servers = listOf(
                 TestServer.GOOGLE_DNS,
                 TestServer.CLOUDFLARE
             )
 
-            servers.forEach { server ->
-                Card(
-                    onClick = {
-                        viewModel.selectServer(server)
-                        navController.popBackStack()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (selectedServer == server)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else
-                            MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            servers.forEachIndexed { index, server ->
+                AnimatedCard(index = index + 1) {
+                    val isSelected = selectedServer == server
+                    val gradient = if (isSelected) AppGradients.SuccessGradient else AppGradients.BlueGradient
+
+                    Surface(
+                        onClick = {
+                            viewModel.selectServer(server)
+                            navController.popBackStack()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        shadowElevation = if (isSelected) 8.dp else 4.dp
                     ) {
-                        Icon(
-                            Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = if (selectedServer == server)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                server.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(gradient)
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (isSelected) Icons.Default.CheckCircle else Icons.Default.LocationOn,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
                             )
-                            Text(
-                                server.host,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    server.displayName,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    server.host,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 12.sp
+                                )
+                            }
+                            if (isSelected) {
+                                Text(
+                                    "✓ انتخاب شده",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
