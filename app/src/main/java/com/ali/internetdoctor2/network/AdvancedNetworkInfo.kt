@@ -18,21 +18,27 @@ data class NATType(val type: String, val description: String)
 
 class AdvancedNetworkInfo(private val context: Context) {
 
-    // ✅ اصلاح‌شده: ipwho.is (رایگان و در ایران کار می‌کند) با fallback به ipinfo.io
     suspend fun getISPInfo(): ISPInfo = withContext(Dispatchers.IO) {
-        val servers = listOf("https://ipwho.is/", "https://ipinfo.io/json")
+        val servers = listOf(
+            "http://ip-api.com/json/",
+            "https://ipapi.co/json/",
+            "https://freegeoip.app/json/",
+            "https://ipwho.is/",
+            "https://ipinfo.io/json"
+        )
         for (serverUrl in servers) {
             try {
                 val connection = URL(serverUrl).openConnection() as HttpURLConnection
-                connection.connectTimeout = 8000; connection.readTimeout = 8000
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
                 val response = connection.inputStream.bufferedReader().readText()
                 val json = JSONObject(response)
                 return@withContext ISPInfo(
-                    publicIp = json.optString("ip", "نامشخص"),
-                    isp = json.optString("org", json.optString("isp", "نامشخص")),
+                    publicIp = json.optString("query", json.optString("ip", "نامشخص")),
+                    isp = json.optString("isp", json.optString("org", "نامشخص")),
                     city = json.optString("city", "نامشخص"),
-                    country = json.optString("country", json.optString("country_name", "نامشخص")),
-                    org = json.optString("org", "نامشخص")
+                    country = json.optString("countryName", json.optString("country", "نامشخص")),
+                    org = json.optString("org", json.optString("isp", "نامشخص"))
                 )
             } catch (e: Exception) { continue }
         }
@@ -42,9 +48,11 @@ class AdvancedNetworkInfo(private val context: Context) {
     suspend fun testDNSLeak(): DNSLeakResult = withContext(Dispatchers.IO) {
         try {
             val dnsServers = getDNServers()
-            val isLeaking = dnsServers.isNotEmpty() && dnsServers.none { it.contains("8.8.8.8") || it.contains("1.1.1.1") }
+            val isLeaking = dnsServers.isNotEmpty() && dnsServers.none {
+                it.contains("8.8.8.8") || it.contains("1.1.1.1") || it.contains("9.9.9.9")
+            }
             val message = if (dnsServers.isEmpty() || dnsServers.first() == "نامشخص") {
-                "⚠️ نمی‌توان DNS سرورها را خواند (اندروید زیر 12)"
+                "⚠️ نمی‌توان DNS سرورها را خواند"
             } else if (isLeaking) {
                 "⚠️ DNS سرورهای ISP detected - احتمال leak"
             } else {
@@ -71,17 +79,17 @@ class AdvancedNetworkInfo(private val context: Context) {
     suspend fun detectNATType(): NATType = withContext(Dispatchers.IO) {
         try {
             val stunServers = listOf("stun.l.google.com:19302", "stun1.l.google.com:19302")
-            var reachablePorts = 0
+            var reachable = 0
             for (server in stunServers) {
                 try {
                     val socket = Socket()
                     socket.connect(InetSocketAddress(server.split(":")[0], 19302), 3000)
-                    socket.close(); reachablePorts++
+                    socket.close(); reachable++
                 } catch (e: Exception) { }
             }
             when {
-                reachablePorts == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
-                reachablePorts > 0 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در برخی بازی‌ها مشکل داشته باشید")
+                reachable == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
+                reachable > 0 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در برخی بازی‌ها مشکل داشته باشید")
                 else -> NATType("Symmetric NAT", "❌ بدترین نوع NAT - مشکلات زیاد در بازی و P2P")
             }
         } catch (e: Exception) { NATType("نامشخص", "خطا در تشخیص: ${e.message}") }
@@ -89,19 +97,37 @@ class AdvancedNetworkInfo(private val context: Context) {
 
     private fun getDNServers(): List<String> {
         val dnsServers = mutableListOf<String>()
+
+        // روش ۱: getprop
         try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            val activeNetwork = cm?.activeNetwork
-            val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
-            val lpMethod = caps?.javaClass?.getMethod("getLinkProperties")
-            val lp = lpMethod?.invoke(caps)
-            if (lp != null) {
-                val dnsMethod = lp.javaClass.getMethod("getDnsServers")
-                @Suppress("UNCHECKED_CAST")
-                val servers = dnsMethod.invoke(lp) as? List<java.net.InetAddress>
-                servers?.forEach { addr -> addr.hostAddress?.let { dnsServers.add(it) } }
+            for (i in 1..4) {
+                val process = Runtime.getRuntime().exec("getprop net.dns$i")
+                val dns = process.inputStream.bufferedReader().readText().trim()
+                if (dns.isNotEmpty() && !dnsServers.contains(dns)) {
+                    dnsServers.add(dns)
+                }
+                process.destroy()
             }
-        } catch (e: Exception) { dnsServers.add("نامشخص") }
+        } catch (e: Exception) { }
+
+        // روش ۲: reflection
+        if (dnsServers.isEmpty()) {
+            try {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                val activeNetwork = cm?.activeNetwork
+                val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
+                val lpMethod = caps?.javaClass?.getMethod("getLinkProperties")
+                val lp = lpMethod?.invoke(caps)
+                if (lp != null) {
+                    val dnsMethod = lp.javaClass.getMethod("getDnsServers")
+                    @Suppress("UNCHECKED_CAST")
+                    val servers = dnsMethod.invoke(lp) as? List<java.net.InetAddress>
+                    servers?.forEach { addr -> addr.hostAddress?.let { dnsServers.add(it) } }
+                }
+            } catch (e: Exception) { }
+        }
+
+        if (dnsServers.isEmpty()) dnsServers.add("نامشخص")
         return dnsServers
     }
 }
