@@ -3,6 +3,7 @@ package com.ali.internetdoctor2.ui.theme
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 // ========== پالت رنگ‌ها ==========
 object AppColors {
@@ -214,7 +216,7 @@ fun IconBadge(
     Box(
         modifier = modifier
             .size(size)
-            .clip(androidx.compose.foundation.shape.CircleShape)
+            .clip(CircleShape)
             .background(backgroundColor.copy(alpha = 0.2f)),
         contentAlignment = Alignment.Center
     ) {
