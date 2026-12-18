@@ -27,19 +27,17 @@ data class GamePingResult(
     val status: String
 )
 
-// ✅ NATType حذف شد - از AdvancedNetworkInfo.kt استفاده می‌شود
-
 class GamerNetworkInfo {
 
     private val gameServers = listOf(
-        GameServer("PUBG Mobile", "52.66.132.23", 80, "Middle East"),
-        GameServer("Call of Duty Mobile", "13.107.246.45", 443, "Global"),
-        GameServer("Fortnite", "13.224.16.88", 443, "Europe"),
-        GameServer("Free Fire", "104.16.85.20", 443, "Middle East"),
-        GameServer("Clash Royale", "104.16.51.111", 443, "Global"),
-        GameServer("Brawl Stars", "104.16.51.111", 443, "Global"),
-        GameServer("Among Us", "104.16.132.229", 443, "Global"),
-        GameServer("Minecraft", "51.195.89.58", 25565, "Europe")
+        GameServer("PUBG Mobile", "pubgmobile.com", 443, "Asia"),
+        GameServer("Call of Duty Mobile", "callofduty.com", 443, "Global"),
+        GameServer("Fortnite", "fortnite.com", 443, "Europe"),
+        GameServer("Free Fire", "freefire.com", 443, "Asia"),
+        GameServer("Clash Royale", "supercell.com", 443, "Global"),
+        GameServer("Brawl Stars", "brawlstars.com", 443, "Global"),
+        GameServer("Among Us", "innersloth.com", 443, "Global"),
+        GameServer("Minecraft", "minecraft.net", 443, "Global")
     )
 
     private val dnsServers = listOf(
@@ -90,19 +88,21 @@ class GamerNetworkInfo {
                 socket.connect(InetSocketAddress(host, port), 2000)
                 times.add(System.currentTimeMillis() - start)
                 socket.close()
-            } catch (e: Exception) {
-                // timeout
-            }
+            } catch (e: Exception) { }
         }
         return if (times.isNotEmpty()) times.sum() / times.size else 999L
     }
 
     private fun calculateGamingScore(avgPing: Double, results: List<GamePingResult>): Int {
+        val validResults = results.filter { it.ping < 999 }
+        if (validResults.isEmpty()) return 20
+
+        val validAvg = validResults.map { it.ping }.average()
         val pingScore = when {
-            avgPing < 50 -> 100
-            avgPing < 100 -> 80
-            avgPing < 150 -> 60
-            avgPing < 200 -> 40
+            validAvg < 50 -> 100
+            validAvg < 100 -> 80
+            validAvg < 150 -> 60
+            validAvg < 200 -> 40
             else -> 20
         }
 
@@ -115,17 +115,15 @@ class GamerNetworkInfo {
 
     private fun detectNATType(): NATType {
         return try {
-            val stunServers = listOf("stun.l.google.com:19302", "stun1.l.google.com:19302")
+            val stunServers = listOf("stun.l.google.com", "stun1.l.google.com")
             var reachable = 0
             for (server in stunServers) {
                 try {
                     val socket = Socket()
-                    socket.connect(InetSocketAddress(server.split(":")[0], 19302), 3000)
+                    socket.connect(InetSocketAddress(server, 19302), 3000)
                     socket.close()
                     reachable++
-                } catch (e: Exception) {
-                    // fail
-                }
+                } catch (e: Exception) { }
             }
             when {
                 reachable == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
@@ -154,7 +152,7 @@ class GamerNetworkInfo {
             recs.add("🔧 Port Forwarding برای بازی‌ها تنظیم کنید")
         }
 
-        val poorGames = results.filter { it.status == "poor" }
+        val poorGames = results.filter { it.status == "poor" && it.ping < 999 }
         if (poorGames.isNotEmpty()) {
             recs.add("⚠️ بازی‌های ${poorGames.joinToString { it.gameName }} پینگ بالا دارند")
         }
