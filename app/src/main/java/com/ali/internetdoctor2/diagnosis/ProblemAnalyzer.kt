@@ -40,12 +40,9 @@ class ProblemAnalyzer(private val context: Context) {
             }
         }
 
-    // ✅ پینگ مقاوم: TCP 443 → TCP 80 → HTTP generate_204
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 5
-
-        // روش ۱: TCP به پورت 443 چند سرور
         val tcpHosts = listOf("1.1.1.1", "8.8.8.8", "208.67.222.222")
         repeat(attempts) { i ->
             try {
@@ -56,7 +53,6 @@ class ProblemAnalyzer(private val context: Context) {
                 times.add(System.currentTimeMillis() - start)
                 socket.close()
             } catch (e: Exception) {
-                // روش ۲: TCP به پورت 80
                 try {
                     val host = tcpHosts[i % tcpHosts.size]
                     val start = System.currentTimeMillis()
@@ -65,7 +61,6 @@ class ProblemAnalyzer(private val context: Context) {
                     times.add(System.currentTimeMillis() - start)
                     socket.close()
                 } catch (e2: Exception) {
-                    // روش ۳: HTTP به generate_204 (از طریق VPN کار می‌کند)
                     try {
                         val start = System.currentTimeMillis()
                         val conn = URL("https://www.gstatic.com/generate_204").openConnection() as HttpURLConnection
@@ -76,11 +71,10 @@ class ProblemAnalyzer(private val context: Context) {
                         conn.responseCode
                         times.add(System.currentTimeMillis() - start)
                         conn.disconnect()
-                    } catch (e3: Exception) { /* افت بسته */ }
+                    } catch (e3: Exception) { }
                 }
             }
         }
-
         val successCount = times.size
         val avgPing = if (successCount > 0) times.sum() / successCount else 999L
         val packetLoss = ((attempts - successCount) * 100.0) / attempts
@@ -91,11 +85,12 @@ class ProblemAnalyzer(private val context: Context) {
         return PingResult(avgPing, packetLoss, jitter)
     }
 
-    // ✅ دانلود مقاوم: Cloudflare → jsDelivr → Google
     private fun measureDownloadRobust(): Double {
         val urls = listOf(
+            "https://dl.google.com/android/repository/repository2-1.xml",
+            "https://www.cloudflare.com/",
+            "https://raw.githubusercontent.com/torvalds/linux/master/MAINTAINERS",
             "https://speed.cloudflare.com/__down?bytes=2000000",
-            "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css",
             "https://www.google.com"
         )
         for (u in urls) {
@@ -129,11 +124,11 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ آپلود مقاوم: Cloudflare → httpbin
     private fun measureUploadRobust(): Double {
         val urls = listOf(
-            "https://speed.cloudflare.com/__up",
-            "https://httpbin.org/post"
+            "https://httpbin.org/post",
+            "https://postman-echo.com/post",
+            "https://speed.cloudflare.com/__up"
         )
         for (u in urls) {
             val speed = tryUpload(u)
