@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,20 +13,26 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.ModemDataStore
 import com.ali.internetdoctor2.network.ConnectedDevice
 import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.ModemDetector
+import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +49,6 @@ fun ModemOptimizerScreen(navController: NavController) {
     var message by remember { mutableStateOf("") }
     var macFilteringEnabled by remember { mutableStateOf(false) }
     var connectedDevices by remember { mutableStateOf<List<ConnectedDevice>>(emptyList()) }
-    var currentWifiStatus by remember { mutableStateOf("") }
 
     val brands = listOf("TP-Link", "D-Link", "Zyxel")
     val modemController = remember { ModemController() }
@@ -67,7 +73,13 @@ fun ModemOptimizerScreen(navController: NavController) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("⚙️ بهینه‌ساز مودم") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Router, null, tint = AppColors.Primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("بهینه‌ساز مودم", fontWeight = FontWeight.Bold)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
@@ -84,298 +96,370 @@ fun ModemOptimizerScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // کارت تشخیص خودکار برند
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("🔍 تشخیص خودکار برند", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            // کارت تشخیص خودکار
+            AnimatedCard(index = 0) {
+                GradientCard(
+                    gradient = AppGradients.BlueGradient,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "🔍 تشخیص خودکار برند",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = ipAddress,
                         onValueChange = { ipAddress = it },
-                        label = { Text("IP مودم") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("IP مودم", color = Color.White.copy(alpha = 0.8f)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                            focusedLabelColor = Color.White,
+                            unfocusedLabelColor = Color.White.copy(alpha = 0.7f),
+                            cursorColor = Color.White,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = {
                             isLoading = true
-                            message = "⏳ در حال تشخیص برند مودم..."
+                            message = "⏳ در حال تشخیص..."
                             scope.launch {
-                                val brand = modemDetector.detectBrand(ipAddress)
-                                isLoading = false
-                                if (brand != "Unknown") {
-                                    selectedBrand = brand
-                                    message = "✅ برند $brand تشخیص داده شد"
-                                } else {
-                                    message = "⚠️ نتوانست برند را تشخیص دهد. لطفاً دستی انتخاب کنید"
+                                try {
+                                    val brand = modemDetector.detectBrand(ipAddress)
+                                    isLoading = false
+                                    if (brand != "Unknown") {
+                                        selectedBrand = brand
+                                        message = "✅ برند $brand تشخیص داده شد"
+                                    } else {
+                                        message = "⚠️ برند تشخیص داده نشد"
+                                    }
+                                } catch (e: Exception) {
+                                    isLoading = false
+                                    message = "❌ خطا: ${e.message}"
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = AppColors.PrimaryDark
+                        )
                     ) {
-                        Icon(Icons.Default.AutoFixHigh, null)
+                        Icon(Icons.Default.AutoFixHigh, null, tint = AppColors.Primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("تشخیص خودکار")
+                        Text("تشخیص خودکار", fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             // کارت انتخاب برند
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("📡 برند مودم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    brands.forEach { brand ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedBrand == brand,
-                                onClick = { selectedBrand = brand }
+            AnimatedCard(index = 1) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(
+                                icon = Icons.Default.Wifi,
+                                backgroundColor = AppColors.Primary,
+                                iconColor = AppColors.Primary,
+                                size = 40.dp
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text(brand, style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "📡 برند مودم",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        brands.forEach { brand ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedBrand == brand,
+                                    onClick = { selectedBrand = brand },
+                                    colors = RadioButtonDefaults.colors(selectedColor = AppColors.Primary)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(brand, style = MaterialTheme.typography.bodyLarge)
+                            }
                         }
                     }
                 }
             }
 
             // کارت اطلاعات ورود
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("🔑 اطلاعات ورود", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = username,
-                        onValueChange = { username = it },
-                        label = { Text("نام کاربری") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("رمز عبور") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    modemDataStore.saveModemConfig(selectedBrand, username, password, ipAddress)
-                                    message = "✅ اطلاعات ذخیره شد"
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Save, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("ذخیره")
+            AnimatedCard(index = 2) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(
+                                icon = Icons.Default.CheckCircle,
+                                backgroundColor = AppColors.Success,
+                                iconColor = AppColors.Success,
+                                size = 40.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "🔑 اطلاعات ورود",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    modemDataStore.clearModemConfig()
-                                    message = "🗑️ اطلاعات پاک شد"
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = username,
+                            onValueChange = { username = it },
+                            label = { Text("نام کاربری") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("رمز عبور") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Delete, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("پاک کردن")
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            modemDataStore.saveModemConfig(selectedBrand, username, password, ipAddress)
+                                            message = "✅ اطلاعات ذخیره شد"
+                                        } catch (e: Exception) {
+                                            message = "❌ خطا: ${e.message}"
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = AppShapes.ButtonShape
+                            ) {
+                                Icon(Icons.Default.Save, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("ذخیره")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            modemDataStore.clearModemConfig()
+                                            message = "🗑️ اطلاعات پاک شد"
+                                        } catch (e: Exception) {
+                                            message = "❌ خطا: ${e.message}"
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = AppShapes.ButtonShape
+                            ) {
+                                Icon(Icons.Default.Delete, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("پاک کردن")
+                            }
                         }
                     }
                 }
             }
 
             // دکمه اتصال
-            Button(
-                onClick = {
-                    if (selectedBrand.isEmpty()) {
-                        message = "⚠️ لطفاً برند مودم را انتخاب کنید"
-                    } else if (password.isEmpty()) {
-                        message = "⚠️ لطفاً رمز عبور را وارد کنید"
-                    } else {
-                        isLoading = true
-                        message = "⏳ در حال اتصال به مودم..."
-
-                        scope.launch {
-                            val result = modemController.connect(config)
-                            isLoading = false
-                            if (result.isSuccess) {
-                                isConnected = true
-                                message = "✅ ${result.getOrDefault("")}"
-                                currentWifiStatus = "Channel: Auto | Width: 20MHz | Mode: N"
-                            } else {
-                                message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+            AnimatedCard(index = 3) {
+                GradientButton(
+                    onClick = {
+                        if (selectedBrand.isEmpty()) {
+                            message = "⚠️ برند را انتخاب کنید"
+                        } else if (password.isEmpty()) {
+                            message = "⚠️ رمز عبور را وارد کنید"
+                        } else {
+                            isLoading = true
+                            message = "⏳ در حال اتصال..."
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        modemController.connect(config)
+                                    }
+                                    isLoading = false
+                                    if (result.isSuccess) {
+                                        isConnected = true
+                                        message = "✅ ${result.getOrDefault("")}"
+                                    } else {
+                                        message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                    }
+                                } catch (e: Exception) {
+                                    isLoading = false
+                                    message = "❌ خطا: ${e.message}"
+                                }
                             }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(Icons.Default.Router, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (isConnected) "متصل است" else "اتصال به مودم")
-                }
-            }
-
-            // نمایش وضعیت Session
-            if (isConnected) {
-                Card(
+                    },
+                    gradient = AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    enabled = !isLoading
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("🔐 وضعیت اتصال", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("Session: Active", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Icon(Icons.Default.Router, null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (isConnected) "متصل است ✅" else "اتصال به مودم",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
             // دکمه‌های کنترل
             if (isConnected) {
-                if (currentWifiStatus.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                AnimatedCard(index = 4) {
+                    GradientButton(
+                        onClick = {
+                            isLoading = true
+                            message = "⏳ در حال بهینه‌سازی..."
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        modemController.optimizeWifi(config)
+                                    }
+                                    isLoading = false
+                                    if (result.isSuccess) {
+                                        message = "✅ ${result.getOrDefault("")}"
+                                    } else {
+                                        message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                    }
+                                } catch (e: Exception) {
+                                    isLoading = false
+                                    message = "❌ خطا: ${e.message}"
+                                }
+                            }
+                        },
+                        gradient = AppGradients.SuccessGradient,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("📊 وضعیت فعلی WiFi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(8.dp))
-                            Text(currentWifiStatus, style = MaterialTheme.typography.bodyMedium)
-                        }
+                        Icon(Icons.Default.Speed, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("بهینه‌سازی سرعت", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                Button(
-                    onClick = {
-                        isLoading = true
-                        message = "⏳ در حال بهینه‌سازی تنظیمات..."
-
-                        scope.launch {
-                            val result = modemController.optimizeWifi(config)
-                            isLoading = false
-                            if (result.isSuccess) {
-                                message = "✅ ${result.getOrDefault("")}"
-                                currentWifiStatus = "Channel: 36 | Width: 80MHz | Mode: AC ✅"
-                            } else {
-                                message = "❌ خطا: ${result.exceptionOrNull()?.message}"
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.Speed, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("بهینه‌سازی سرعت اینترنت")
-                }
-
-                Button(
-                    onClick = {
-                        if (macFilteringEnabled) {
-                            isLoading = true
-                            message = "⏳ در حال بازگردانی اتصال دستگاه‌ها..."
-
-                            scope.launch {
-                                val result = modemController.disableMacFiltering(config)
-                                isLoading = false
-                                if (result.isSuccess) {
-                                    macFilteringEnabled = false
-                                    message = "✅ ${result.getOrDefault("")}"
-                                } else {
-                                    message = "❌ خطا: ${result.exceptionOrNull()?.message}"
-                                }
-                            }
-                        } else {
-                            isLoading = true
-                            message = "⏳ در حال دریافت لیست دستگاه‌ها..."
-
-                            scope.launch {
-                                val devicesResult = modemController.getConnectedDevices(config)
-                                if (devicesResult.isSuccess) {
-                                    connectedDevices = devicesResult.getOrDefault(emptyList())
-                                    val myMacAddress = connectedDevices.firstOrNull()?.macAddress ?: ""
-
-                                    if (myMacAddress.isNotEmpty()) {
-                                        message = "⏳ در حال قطع سایر دستگاه‌ها..."
-                                        val result = modemController.enableMacFiltering(config, myMacAddress)
+                AnimatedCard(index = 5) {
+                    GradientButton(
+                        onClick = {
+                            if (macFilteringEnabled) {
+                                isLoading = true
+                                message = "⏳ در حال بازگردانی..."
+                                scope.launch {
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            modemController.disableMacFiltering(config)
+                                        }
                                         isLoading = false
                                         if (result.isSuccess) {
-                                            macFilteringEnabled = true
+                                            macFilteringEnabled = false
                                             message = "✅ ${result.getOrDefault("")}"
                                         } else {
                                             message = "❌ خطا: ${result.exceptionOrNull()?.message}"
                                         }
-                                    } else {
+                                    } catch (e: Exception) {
                                         isLoading = false
-                                        message = "❌ نتوانست MAC Address دستگاه شما را پیدا کند"
+                                        message = "❌ خطا: ${e.message}"
                                     }
-                                } else {
-                                    isLoading = false
-                                    message = "❌ خطا در دریافت لیست دستگاه‌ها: ${devicesResult.exceptionOrNull()?.message}"
+                                }
+                            } else {
+                                isLoading = true
+                                message = "⏳ در حال دریافت لیست..."
+                                scope.launch {
+                                    try {
+                                        val devicesResult = withContext(Dispatchers.IO) {
+                                            modemController.getConnectedDevices(config)
+                                        }
+                                        if (devicesResult.isSuccess) {
+                                            connectedDevices = devicesResult.getOrDefault(emptyList())
+                                            val myMac = connectedDevices.firstOrNull()?.macAddress ?: ""
+                                            if (myMac.isNotEmpty()) {
+                                                message = "⏳ در حال قطع دستگاه‌ها..."
+                                                val result = withContext(Dispatchers.IO) {
+                                                    modemController.enableMacFiltering(config, myMac)
+                                                }
+                                                isLoading = false
+                                                if (result.isSuccess) {
+                                                    macFilteringEnabled = true
+                                                    message = "✅ ${result.getOrDefault("")}"
+                                                } else {
+                                                    message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                                }
+                                            } else {
+                                                isLoading = false
+                                                message = "❌ MAC Address پیدا نشد"
+                                            }
+                                        } else {
+                                            isLoading = false
+                                            message = "❌ خطا: ${devicesResult.exceptionOrNull()?.message}"
+                                        }
+                                    } catch (e: Exception) {
+                                        isLoading = false
+                                        message = "❌ خطا: ${e.message}"
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (macFilteringEnabled) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.secondary
-                    )
-                ) {
-                    Icon(Icons.Default.Block, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (macFilteringEnabled) "بازگردانی اتصال دستگاه‌ها" else "قطع سایر دستگاه‌ها")
+                        },
+                        gradient = if (macFilteringEnabled) AppGradients.ErrorGradient else AppGradients.PurpleGradient,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Block, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (macFilteringEnabled) "بازگردانی اتصال" else "قطع سایر دستگاه‌ها",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
+                // لیست دستگاه‌ها
                 if (connectedDevices.isNotEmpty()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                "📱 دستگاه‌های متصل (${connectedDevices.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            connectedDevices.forEach { device ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(device.deviceName, style = MaterialTheme.typography.bodySmall)
-                                    Text(device.macAddress, style = MaterialTheme.typography.bodySmall)
+                    AnimatedCard(index = 6) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = AppShapes.CardShape,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    "📱 دستگاه‌های متصل (${connectedDevices.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                connectedDevices.forEach { device ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(device.deviceName, style = MaterialTheme.typography.bodySmall)
+                                        Text(device.macAddress, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
@@ -383,42 +467,49 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // نمایش پیام
+            // پیام
             if (message.isNotEmpty()) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = when {
-                            message.startsWith("✅") -> MaterialTheme.colorScheme.primaryContainer
-                            message.startsWith("⚠️") -> MaterialTheme.colorScheme.errorContainer
-                            message.startsWith("❌") -> MaterialTheme.colorScheme.errorContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    )
-                ) {
-                    Text(
-                        message,
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                AnimatedCard(index = 7) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = when {
+                                message.startsWith("✅") -> MaterialTheme.colorScheme.primaryContainer
+                                message.startsWith("⚠️") -> MaterialTheme.colorScheme.errorContainer
+                                message.startsWith("❌") -> MaterialTheme.colorScheme.errorContainer
+                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        )
+                    ) {
+                        Text(
+                            message,
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
 
             // راهنما
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("💡 راهنما", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("• این قابلیت فقط وقتی کار می‌کند که به وای‌فای مودم متصل باشید", style = MaterialTheme.typography.bodySmall)
-                    Text("• username/password پیش‌فرض معمولاً admin/admin است", style = MaterialTheme.typography.bodySmall)
-                    Text("• پس از بهینه‌سازی، ممکن است مودم reboot شود", style = MaterialTheme.typography.bodySmall)
-                    Text("• MAC Filtering همه دستگاه‌ها به جز شما را قطع می‌کند", style = MaterialTheme.typography.bodySmall)
-                    Text("• اطلاعات مودم ذخیره می‌شود و دفعات بعد نیازی به وارد کردن نیست", style = MaterialTheme.typography.bodySmall)
+            AnimatedCard(index = 8) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("💡 راهنما", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("• فقط وقتی کار می‌کند که به وای‌فای مودم متصل باشید", style = MaterialTheme.typography.bodySmall)
+                        Text("• username/password پیش‌فرض معمولاً admin/admin است", style = MaterialTheme.typography.bodySmall)
+                        Text("• پس از بهینه‌سازی ممکن است مودم reboot شود", style = MaterialTheme.typography.bodySmall)
+                        Text("• MAC Filtering همه دستگاه‌ها به جز شما را قطع می‌کند", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
