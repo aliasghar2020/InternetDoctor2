@@ -67,7 +67,8 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             } else {
                 "http://192.168.1.1"
             }
-            ModemWebViewScreen(gatewayUrl = decodedUrl)
+            // ✅ navController پاس داده می‌شود
+            ModemWebViewScreen(gatewayUrl = decodedUrl, navController = navController)
         }
         composable(
             "guide",
@@ -90,7 +91,6 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         ) {
             GamerScreen(navController = navController)
         }
-        // ✅ مسیر جدید برای بهینه‌ساز مودم
         composable(
             "modem_optimizer",
             enterTransition = { slideInHorizontally { it } },
