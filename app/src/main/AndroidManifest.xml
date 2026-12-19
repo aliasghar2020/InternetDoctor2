@@ -11,8 +11,10 @@
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- ✅ دسترسی جدید برای خواندن سیگنال و نوع شبکه -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- ✅ دسترسی جدید برای WorkManager -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:allowBackup="true"
