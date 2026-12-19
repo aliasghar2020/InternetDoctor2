@@ -32,6 +32,7 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val isMonitoring by viewModel.isMonitoring.collectAsState()
+    val isAutoTestEnabled by viewModel.isAutoTestEnabled.collectAsState()
 
     Scaffold(
         topBar = {
@@ -62,7 +63,17 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
-                )
+                ),
+                actions = {
+                    // ✅ دکمه تنظیمات
+                    IconButton(onClick = { navController.navigate("settings") }) {
+                        Icon(
+                            Icons.Default.Settings,
+                            "تنظیمات",
+                            tint = AppColors.Primary
+                        )
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -176,14 +187,46 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== ✅ کارت هشدار VPN (جدید) ==========
+            // ========== کارت هشدار VPN ==========
             VpnWarningCard(
                 modifier = Modifier.fillMaxWidth(),
                 customMessage = "VPN نتایج تست سرعت را خراب می‌کند و دسترسی به مودم را مسدود می‌کند."
             )
 
-            // ========== کارت جدید: کنترل دستگاه‌ها ==========
-            AnimatedCard(index = 1) {
+            // ========== وضعیت تست خودکار ==========
+            if (isAutoTestEnabled) {
+                AnimatedCard(index = 1) {
+                    GradientCard(
+                        gradient = AppGradients.SuccessGradient,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "⏰ تست خودکار فعال است",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "هر ${viewModel.autoTestInterval.value} دقیقه تست انجام می‌شود",
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ========== کارت کنترل دستگاه‌ها ==========
+            AnimatedCard(index = 2) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
                     modifier = Modifier
@@ -227,17 +270,13 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 fontSize = 12.sp
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            null,
-                            tint = Color.White
-                        )
+                        Icon(Icons.Default.ChevronRight, null, tint = Color.White)
                     }
                 }
             }
 
             // ========== کارت‌های دسترسی سریع ==========
-            AnimatedCard(index = 2) {
+            AnimatedCard(index = 3) {
                 Text(
                     "⚡ دسترسی سریع",
                     style = MaterialTheme.typography.titleMedium,
@@ -267,7 +306,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 3) {
+            AnimatedCard(index = 4) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -291,7 +330,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 4) {
+            AnimatedCard(index = 5) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -316,7 +355,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ========== کارت مانیتورینگ ==========
-            AnimatedCard(index = 5) {
+            AnimatedCard(index = 6) {
                 GradientCard(
                     gradient = if (isMonitoring) AppGradients.SuccessGradient else AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth()
@@ -359,8 +398,8 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دکمه پنل مودم ==========
-            AnimatedCard(index = 6) {
+            // ========== پنل مودم ==========
+            AnimatedCard(index = 7) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("modem_list") },
@@ -387,17 +426,13 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
 
             // ========== راهنما ==========
-            AnimatedCard(index = 7) {
+            AnimatedCard(index = 8) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("guide") },
@@ -423,11 +458,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -449,8 +480,7 @@ fun QuickActionCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier
-            .shadow(6.dp, AppShapes.CardShape),
+        modifier = modifier.shadow(6.dp, AppShapes.CardShape),
         shape = AppShapes.CardShape,
         color = Color.Transparent
     ) {
@@ -470,17 +500,8 @@ fun QuickActionCard(
                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Text(
-                title,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp
-            )
-            Text(
-                subtitle,
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp
-            )
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
         }
     }
 }
