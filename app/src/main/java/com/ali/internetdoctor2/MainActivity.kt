@@ -25,7 +25,6 @@ import com.ali.internetdoctor2.ui.screens.SplashScreen
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.ThemeManager
 
-// ✅ رنگ‌های تم روشن
 private val LightColors = lightColorScheme(
     primary = ComposeColor(0xFF0066CC),
     secondary = ComposeColor(0xFF00D4FF),
@@ -34,13 +33,11 @@ private val LightColors = lightColorScheme(
     surface = ComposeColor(0xFFFFFFFF),
     surfaceVariant = ComposeColor(0xFFE8E8F0),
     onPrimary = ComposeColor.White,
-    onSecondary = ComposeColor.White,
     onBackground = ComposeColor(0xFF121212),
     onSurface = ComposeColor(0xFF121212),
     onSurfaceVariant = ComposeColor(0xFF555555)
 )
 
-// ✅ رنگ‌های تم تاریک
 private val DarkColors = darkColorScheme(
     primary = ComposeColor(0xFF0088FF),
     secondary = ComposeColor(0xFF00D4FF),
@@ -49,41 +46,33 @@ private val DarkColors = darkColorScheme(
     surface = ComposeColor(0xFF1E1E1E),
     surfaceVariant = ComposeColor(0xFF2C2C2C),
     onPrimary = ComposeColor.White,
-    onSecondary = ComposeColor.White,
     onBackground = ComposeColor.White,
     onSurface = ComposeColor.White,
     onSurfaceVariant = ComposeColor(0xFFB0B0B0)
 )
 
 class MainActivity : ComponentActivity() {
-
-    // ✅ State برای force recreate
-    private var themeChangeCounter = 0
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = android.graphics.Color.parseColor("#003d7a")
+        // ✅ اعمال زبان ذخیره‌شده
         val savedLang = LanguageManager.getLanguage(this)
         LanguageManager.applyLanguage(this, savedLang)
 
+        window.statusBarColor = android.graphics.Color.parseColor("#003d7a")
         requestRequiredPermissions()
 
         setContent {
-            // ✅ خواندن تم از ThemeManager
             val themeMode = ThemeManager.loadTheme(this)
             val systemDark = isSystemInDarkTheme()
 
-            // ✅ محاسبه تم نهایی
             val isDark = when (themeMode) {
                 ThemeManager.ThemeMode.LIGHT -> false
                 ThemeManager.ThemeMode.DARK -> true
                 ThemeManager.ThemeMode.SYSTEM -> systemDark
             }
 
-            // ✅ انتخاب colorScheme بر اساس تم
             val colorScheme = if (isDark) DarkColors else LightColors
-
             var showSplash by remember { mutableStateOf(true) }
 
             val vazirFontFamily = FontFamily(
@@ -94,7 +83,6 @@ class MainActivity : ComponentActivity() {
                 Font(R.font.vazirmatn_bold, FontWeight.Black)
             )
 
-            // ✅ اعمال MaterialTheme با colorScheme درست
             MaterialTheme(
                 colorScheme = colorScheme,
                 typography = MaterialTheme.typography
@@ -122,26 +110,16 @@ class MainActivity : ComponentActivity() {
 
     private fun requestRequiredPermissions() {
         val permissions = mutableListOf<String>()
-
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-
+        ) permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
             != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions.add(Manifest.permission.READ_PHONE_STATE)
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+        ) permissions.add(Manifest.permission.READ_PHONE_STATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
 
         if (permissions.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 100)
