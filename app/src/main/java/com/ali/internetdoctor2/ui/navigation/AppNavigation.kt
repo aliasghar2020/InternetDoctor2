@@ -67,7 +67,6 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             } else {
                 "http://192.168.1.1"
             }
-            // ✅ navController پاس داده می‌شود
             ModemWebViewScreen(gatewayUrl = decodedUrl, navController = navController)
         }
         composable(
@@ -97,6 +96,14 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             exitTransition = { slideOutHorizontally { -it } }
         ) {
             ModemOptimizerScreen(navController = navController)
+        }
+        // ✅ مسیر جدید: کنترل دستگاه‌ها
+        composable(
+            "device_control",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            DeviceControlScreen(viewModel = viewModel, navController = navController)
         }
     }
 }
