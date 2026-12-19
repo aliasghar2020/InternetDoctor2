@@ -284,9 +284,9 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه اتصال
+            // دکمه اتصال (اصلاح‌شده - دکمه آبی با متن سفید)
             AnimatedCard(index = 3) {
-                GradientButton(
+                Button(
                     onClick = {
                         if (selectedBrand.isEmpty()) {
                             message = "⚠️ برند را انتخاب کنید"
@@ -314,24 +314,42 @@ fun ModemOptimizerScreen(navController: NavController) {
                             }
                         }
                     },
-                    gradient = AppGradients.BlueGradient,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.Primary,
+                        contentColor = Color.White,
+                        disabledContainerColor = AppColors.Primary.copy(alpha = 0.5f),
+                        disabledContentColor = Color.White.copy(alpha = 0.7f)
+                    ),
                     enabled = !isLoading
                 ) {
-                    Icon(Icons.Default.Router, null, tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (isConnected) "متصل است ✅" else "اتصال به مودم",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("در حال اتصال...", color = Color.White, fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Default.Router, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (isConnected) "متصل است ✅" else "اتصال به مودم",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
             // دکمه‌های کنترل
             if (isConnected) {
                 AnimatedCard(index = 4) {
-                    GradientButton(
+                    Button(
                         onClick = {
                             isLoading = true
                             message = "⏳ در حال بهینه‌سازی..."
@@ -352,8 +370,14 @@ fun ModemOptimizerScreen(navController: NavController) {
                                 }
                             }
                         },
-                        gradient = AppGradients.SuccessGradient,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.Success,
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.Speed, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
@@ -362,7 +386,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
 
                 AnimatedCard(index = 5) {
-                    GradientButton(
+                    Button(
                         onClick = {
                             if (macFilteringEnabled) {
                                 isLoading = true
@@ -422,8 +446,14 @@ fun ModemOptimizerScreen(navController: NavController) {
                                 }
                             }
                         },
-                        gradient = if (macFilteringEnabled) AppGradients.ErrorGradient else AppGradients.PurpleGradient,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (macFilteringEnabled) AppColors.Error else AppColors.Purple,
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.Block, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
