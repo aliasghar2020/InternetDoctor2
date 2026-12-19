@@ -69,25 +69,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ✅ درخواست دسترسی‌های Location و Phone برای خواندن سیگنال موبایل
+    // ✅ ✅ ✅ درخواست دسترسی‌های Location و Phone
     private fun requestRequiredPermissions() {
         val permissions = mutableListOf<String>()
 
-        // دسترسی Location (برای getAllCellInfo - سیگنال و نوع شبکه)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
             permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
 
-        // دسترسی Phone State (برای اطلاعات اپراتور)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
             != PackageManager.PERMISSION_GRANTED
         ) {
             permissions.add(Manifest.permission.READ_PHONE_STATE)
         }
 
-        // دسترسی نوتیفیکیشن (اندروید ۱۳+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
@@ -98,6 +95,19 @@ class MainActivity : ComponentActivity() {
 
         if (permissions.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 100)
+        }
+    }
+
+    // ✅ اگر کاربر permission نداد، دوباره درخواست کن
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 100) {
+            // اگر کاربر رد کرد، بعداً دوباره درخواست می‌کنیم
+            // این در ResultScreen انجام می‌شود
         }
     }
 }
