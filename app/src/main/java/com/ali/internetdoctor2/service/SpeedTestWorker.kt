@@ -9,6 +9,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+// ✅ استفاده از alias برای جلوگیری از تداخل با kotlin.Result
+import androidx.work.ListenableWorker.Result as WorkResult
 import com.ali.internetdoctor2.MainActivity
 import com.ali.internetdoctor2.R
 import com.ali.internetdoctor2.data.HistoryItem
@@ -26,7 +28,7 @@ class SpeedTestWorker(
         const val NOTIFICATION_ID = 2001
     }
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): WorkResult {
         return try {
             val analyzer = ProblemAnalyzer(applicationContext)
             val historyRepo = HistoryRepository(applicationContext)
@@ -51,9 +53,9 @@ class SpeedTestWorker(
 
             showNotification(result)
 
-            Result.success()
+            WorkResult.success()
         } catch (e: Exception) {
-            Result.retry()
+            WorkResult.retry()
         }
     }
 
