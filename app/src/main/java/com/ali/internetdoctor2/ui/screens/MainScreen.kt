@@ -176,7 +176,13 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== کارت جدید: کنترل دستگاه‌ها (برجسته) ==========
+            // ========== ✅ کارت هشدار VPN (جدید) ==========
+            VpnWarningCard(
+                modifier = Modifier.fillMaxWidth(),
+                customMessage = "VPN نتایج تست سرعت را خراب می‌کند و دسترسی به مودم را مسدود می‌کند."
+            )
+
+            // ========== کارت جدید: کنترل دستگاه‌ها ==========
             AnimatedCard(index = 1) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
