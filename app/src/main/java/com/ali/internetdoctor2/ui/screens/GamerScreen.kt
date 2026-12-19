@@ -82,6 +82,12 @@ fun GamerScreen(navController: NavController) {
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        // ========== ✅ کارت هشدار VPN ==========
+                        VpnWarningCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            customMessage = "VPN پینگ بازی‌ها را به شدت افزایش می‌دهد."
+                        )
+
                         // کارت امتیاز گیمینگ
                         AnimatedCard(index = 0) {
                             GradientCard(
