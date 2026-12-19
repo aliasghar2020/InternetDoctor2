@@ -10,6 +10,7 @@ import android.telephony.CellInfoGsm
 import android.telephony.CellInfoLte
 import android.telephony.CellInfoNr
 import android.telephony.CellInfoWcdma
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import com.ali.internetdoctor2.data.ConnectionType
 
@@ -82,7 +83,7 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // ✅ اصلاح‌شده: fallback چندگانه برای تشخیص نوع شبکه
+    // ✅ اصلاح‌شده: حذف activeSubscriptionId، استفاده از روش‌های معتبر
     private fun getNetworkTypeName(tm: TelephonyManager): String {
         return try {
             var type = TelephonyManager.NETWORK_TYPE_UNKNOWN
@@ -92,12 +93,17 @@ class NetworkInfoProvider(private val context: Context) {
                 type = tm.dataNetworkType
             }
 
-            // روش ۲: اگر نامشخص بود، از createForSubscriptionId تلاش کن
-            if (type == TelephonyManager.NETWORK_TYPE_UNKNOWN && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            // روش ۲: اگر نامشخص بود، از SubscriptionManager استفاده کن
+            if (type == TelephonyManager.NETWORK_TYPE_UNKNOWN && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
                 try {
-                    val subId = tm.activeSubscriptionId
-                    if (subId > 0) {
-                        type = tm.createForSubscriptionId(subId).dataNetworkType
+                    val subManager = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
+                    val activeSubs = subManager?.activeSubscriptionInfoList
+                    if (activeSubs != null && activeSubs.isNotEmpty()) {
+                        val subId = activeSubs[0].subscriptionId
+                        val subTm = tm.createForSubscriptionId(subId)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            type = subTm.dataNetworkType
+                        }
                     }
                 } catch (e: Exception) { }
             }
@@ -133,10 +139,9 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // ✅ اصلاح‌شده: fallback چندگانه برای سیگنال موبایل
+    // ✅ اصلاح‌شده: حذف signalStrengths، فقط از allCellInfo استفاده می‌کنیم
     private fun getMobileSignalStrength(tm: TelephonyManager): Int {
-        // روش ۱: allCellInfo (نیاز به دسترسی Location)
-        try {
+        return try {
             @Suppress("DEPRECATION")
             val cellInfos: List<CellInfo>? = tm.allCellInfo
             if (cellInfos != null && cellInfos.isNotEmpty()) {
@@ -153,22 +158,6 @@ class NetworkInfoProvider(private val context: Context) {
                             }
                         }
                     } catch (e: Exception) { }
-                }
-            }
-        } catch (e: Exception) { }
-
-        // روش ۲: signalStrengths (deprecated ولی روی دستگاه‌های قدیمی کار می‌کند)
-        return try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                @Suppress("DEPRECATION")
-                val strengths = tm.signalStrengths
-                if (strengths != null && strengths.size() > 0) {
-                    @Suppress("DEPRECATION")
-                    val first = strengths.get(0)
-                    if (first != null) {
-                        @Suppress("DEPRECATION")
-                        return first.dbm
-                    }
                 }
             }
             -127
