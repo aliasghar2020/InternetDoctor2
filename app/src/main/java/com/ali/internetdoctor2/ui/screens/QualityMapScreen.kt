@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,7 +40,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
     val locationTestRepo = remember { LocationTestRepository(context) }
     val locationTests by locationTestRepo.locationTestsFlow.collectAsState(initial = emptyList())
-    val diagnosisResult by viewModel.diagnosisResult.collectAsState()
 
     var hasLocationPermission by remember { mutableStateOf(false) }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
@@ -68,8 +68,10 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 actions = {
                     if (locationTests.isNotEmpty()) {
-                        IconButton(onClick = { 
-                            // پاک کردن همه تست‌ها
+                        IconButton(onClick = {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                locationTestRepo.clearTests()
+                            }
                         }) {
                             Icon(Icons.Default.Delete, "پاک کردن", tint = AppColors.Error)
                         }
@@ -86,7 +88,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.SuccessGradient,
@@ -107,7 +108,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // وضعیت دسترسی Location
             if (!hasLocationPermission) {
                 AnimatedCard(index = 1) {
                     Card(
@@ -134,7 +134,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // آمار کلی
             if (locationTests.isNotEmpty()) {
                 AnimatedCard(index = 1) {
                     GradientCard(
@@ -160,7 +159,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // لیست تست‌ها
             if (locationTests.isEmpty()) {
                 AnimatedCard(index = 2) {
                     Card(
