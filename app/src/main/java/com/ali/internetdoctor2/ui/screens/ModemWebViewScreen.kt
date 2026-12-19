@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -46,27 +46,23 @@ fun ModemWebViewScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
 
-    // ✅ بررسی وضعیت VPN
     LaunchedEffect(Unit) {
         isVpnActive = isVpnConnected(context)
     }
 
-    // ✅ Timeout ۱۵ ثانیه‌ای برای لود نشدن
     LaunchedEffect(reloadTrigger) {
         isLoading = true
         errorMessage = null
         webView?.loadUrl(gatewayUrl)
     }
 
-    // ✅ ✅ اصلاح مهم: DisposableEffect در سطح Composable (نه داخل LaunchedEffect)
     val timeoutHandler = remember { Handler(Looper.getMainLooper()) }
     val timeoutRunnable = remember {
         Runnable {
             if (isLoading) {
                 isLoading = false
                 errorMessage = if (isVpnActive) {
-                    "⚠️ VPN فعال است و مانع اتصال به مودم می‌شود.\n\n" +
-                    "✅ راه‌حل: VPN را خاموش کنید و دوباره تلاش کنید."
+                    "⚠️ VPN فعال است و مانع اتصال به مودم می‌شود.\n\n✅ راه‌حل: VPN را خاموش کنید و دوباره تلاش کنید."
                 } else {
                     "❌ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
                     "دلایل احتمالی:\n" +
@@ -133,15 +129,12 @@ fun ModemWebViewScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // ✅ هشدار VPN در بالای صفحه
             if (isVpnActive && errorMessage == null) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFFFFF3CD)
-                    )
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
                 ) {
                     Row(
                         modifier = Modifier
@@ -165,7 +158,6 @@ fun ModemWebViewScreen(
                 }
             }
 
-            // ✅ نمایش WebView
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
@@ -199,8 +191,7 @@ fun ModemWebViewScreen(
                                 if (request?.isForMainFrame == true) {
                                     isLoading = false
                                     errorMessage = if (isVpnActive) {
-                                        "⚠️ VPN مانع اتصال به مودم است.\n\n" +
-                                        "✅ VPN را خاموش کنید و دکمه بارگذاری مجدد را بزنید."
+                                        "⚠️ VPN مانع اتصال به مودم است.\n\n✅ VPN را خاموش کنید و دکمه بارگذاری مجدد را بزنید."
                                     } else {
                                         "❌ خطا در اتصال به مودم:\n${error?.description}\n\n" +
                                         "بررسی کنید:\n" +
@@ -208,6 +199,26 @@ fun ModemWebViewScreen(
                                         "• IP مودم درست است؟"
                                     }
                                 }
+                            }
+
+                            // ✅ حل مشکل Authorization Failed
+                            override fun onReceivedHttpAuthRequest(
+                                view: WebView?,
+                                handler: HttpAuthHandler?,
+                                host: String?,
+                                realm: String?
+                            ) {
+                                // مودم‌ها معمولاً از admin/admin استفاده می‌کنند
+                                handler?.useCredentials("admin", "admin")
+                            }
+
+                            override fun onReceivedLoginRequest(
+                                view: WebView?,
+                                realm: String?,
+                                account: String?,
+                                args: String?
+                            ) {
+                                // برای مودم‌هایی که HTTP Login Request می‌فرستند
                             }
                         }
 
@@ -217,7 +228,6 @@ fun ModemWebViewScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // ✅ نمایش پیشرفت‌نما
             if (isLoading && errorMessage == null) {
                 Column(
                     modifier = Modifier
@@ -238,7 +248,6 @@ fun ModemWebViewScreen(
                 }
             }
 
-            // ✅ نمایش پیام خطا
             errorMessage?.let { error ->
                 Card(
                     modifier = Modifier
@@ -280,7 +289,6 @@ fun ModemWebViewScreen(
     }
 }
 
-// ✅ تابع غیر Composable - در خارج از تابع Composable تعریف شده
 private fun isVpnConnected(context: Context): Boolean {
     return try {
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
