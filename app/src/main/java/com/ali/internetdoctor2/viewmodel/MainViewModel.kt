@@ -1,6 +1,8 @@
 package com.ali.internetdoctor2.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.net.wifi.WifiManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ali.internetdoctor2.data.DiagnosisResult
@@ -10,6 +12,7 @@ import com.ali.internetdoctor2.data.ModemDataStore
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 import com.ali.internetdoctor2.network.AdvancedNetworkInfo
+import com.ali.internetdoctor2.network.ConnectedDevice
 import com.ali.internetdoctor2.network.DNSLeakResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
 import com.ali.internetdoctor2.network.GamerTestResult
@@ -20,10 +23,11 @@ import com.ali.internetdoctor2.network.NATType
 import com.ali.internetdoctor2.service.NetworkMonitorService
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.PdfReportGenerator
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -77,6 +81,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _modemConfig = MutableStateFlow<ModemConfig?>(null)
     val modemConfig: StateFlow<ModemConfig?> = _modemConfig
 
+    // ========== وضعیت کنترل دستگاه‌ها ==========
+    private val _deviceList = MutableStateFlow<List<ConnectedDevice>>(emptyList())
+    val deviceList: StateFlow<List<ConnectedDevice>> = _deviceList
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning
+
+    private val _isBlocking = MutableStateFlow(false)
+    val isBlocking: StateFlow<Boolean> = _isBlocking
+
+    private val _myMacAddress = MutableStateFlow("")
+    val myMacAddress: StateFlow<String> = _myMacAddress
+
+    private val _controlMessage = MutableStateFlow<String?>(null)
+    val controlMessage: StateFlow<String?> = _controlMessage
+
     private val analyzer = ProblemAnalyzer(application)
     private val historyRepository = HistoryRepository(application)
     private val advancedNetworkInfo = AdvancedNetworkInfo(application)
@@ -88,7 +108,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         loadHistory()
         _language.value = LanguageManager.getLanguage(application)
-        // بارگذاری اطلاعات مودم ذخیره‌شده
         viewModelScope.launch {
             modemDataStore.getModemConfig().collect { config ->
                 _modemConfig.value = config
@@ -200,31 +219,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ========== اعمال خودکار تنظیمات مودم ==========
 
-    /**
-     * اتصال به مودم و اعمال تنظیمات بهینه
-     * config: اطلاعات مودم (brand, username, password, ip)
-     */
     fun applyModemOptimization(config: ModemConfig) {
         viewModelScope.launch {
             _isOptimizingModem.value = true
             _modemOptimizeMessage.value = null
             try {
-                // مرحله ۱: اتصال به مودم
                 val connectResult = modemController.connect(config)
                 if (connectResult.isSuccess) {
-                    // مرحله ۲: اعمال تنظیمات بهینه WiFi
                     val optimizeResult = modemController.optimizeWifi(config)
                     _modemOptimizeMessage.value = if (optimizeResult.isSuccess) {
-                        "✅ ${optimizeResult.getOrDefault("")}\n\n" +
-                        "تنظیمات اعمال شد. اگر مودم reboot شد، چند دقیقه صبر کنید."
+                        "✅ ${optimizeResult.getOrDefault("")}"
                     } else {
-                        "❌ اتصال موفق ولی خطا در اعمال تنظیمات:\n${optimizeResult.exceptionOrNull()?.message}"
+                        "❌ خطا در اعمال تنظیمات:\n${optimizeResult.exceptionOrNull()?.message}"
                     }
                 } else {
-                    _modemOptimizeMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    _modemOptimizeMessage.value = "❌ اتصال ناموفق:\n${connectResult.exceptionOrNull()?.message}"
                 }
             } catch (e: Exception) {
-                _modemOptimizeMessage.value = "❌ خطای غیرمنتظره: ${e.message}"
+                _modemOptimizeMessage.value = "❌ خطا: ${e.message}"
             } finally {
                 _isOptimizingModem.value = false
             }
@@ -233,5 +245,166 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearModemOptimizeMessage() {
         _modemOptimizeMessage.value = null
+    }
+
+    // ========== کنترل دستگاه‌ها (قطع/وصل اینترنت بقیه) ==========
+
+    fun setModemConfig(brand: String, username: String, password: String, ip: String) {
+        val config = ModemConfig(brand, username, password, ip)
+        _modemConfig.value = config
+        viewModelScope.launch {
+            modemDataStore.saveModemConfig(brand, username, password, ip)
+        }
+    }
+
+    /**
+     * خواندن IP گوشی کاربر از وای‌فای
+     */
+    private fun getMyWifiIp(): String {
+        return try {
+            val wifiManager = app.applicationContext
+                .getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val ipInt = wifiManager.connectionInfo.ipAddress
+            if (ipInt == 0) "" else
+                "${ipInt and 0xFF}.${(ipInt shr 8) and 0xFF}." +
+                "${(ipInt shr 16) and 0xFF}.${(ipInt shr 24) and 0xFF}"
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /**
+     * اسکن دستگاه‌های متصل + شناسایی MAC گوشی کاربر
+     */
+    fun scanDevices() {
+        val config = _modemConfig.value ?: return
+        viewModelScope.launch {
+            _isScanning.value = true
+            _controlMessage.value = null
+            try {
+                // مرحله ۱: اتصال به مودم
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _isScanning.value = false
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}\n\n" +
+                        "بررسی کنید:\n• به وای‌فای مودم متصل هستید؟\n• VPN خاموش است؟\n• رمز مودم درست است؟"
+                    return@launch
+                }
+
+                // مرحله ۲: گرفتن لیست دستگاه‌ها
+                val devicesResult = modemController.getConnectedDevices(config)
+                if (!devicesResult.isSuccess) {
+                    _isScanning.value = false
+                    _controlMessage.value = "❌ خطا در خواندن لیست دستگاه‌ها:\n${devicesResult.exceptionOrNull()?.message}"
+                    return@launch
+                }
+                val devices = devicesResult.getOrDefault(emptyList())
+                _deviceList.value = devices
+
+                // مرحله ۳: پیدا کردن MAC گوشی کاربر با مقایسه IP
+                val myIp = getMyWifiIp()
+                var foundMac = ""
+
+                if (myIp.isNotEmpty()) {
+                    // تطبیق IP (بدون حساسیت به فاصله)
+                    val myDevice = devices.firstOrNull { d ->
+                        d.ipAddress.trim() == myIp.trim()
+                    }
+                    foundMac = myDevice?.macAddress ?: ""
+                }
+
+                // اگر IP مطابقت نکرد، از WifiInfo.macAddress تلاش کن
+                if (foundMac.isEmpty()) {
+                    try {
+                        val wifiManager = app.applicationContext
+                            .getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        @Suppress("DEPRECATION")
+                        val mac = wifiManager.connectionInfo.macAddress
+                        if (mac != null && mac != "02:00:00:00:00:00") {
+                            foundMac = mac
+                        }
+                    } catch (e: Exception) { }
+                }
+
+                if (foundMac.isNotEmpty()) {
+                    _myMacAddress.value = foundMac
+                    _controlMessage.value = "✅ ${devices.size} دستگاه یافت شد. MAC گوشی شما: $foundMac"
+                } else {
+                    _controlMessage.value = "⚠️ ${devices.size} دستگاه یافت شد ولی MAC گوشی شما شناسایی نشد.\n" +
+                        "IP گوشی: ${if (myIp.isEmpty()) "نامشخص" else myIp}\n" +
+                        "لطفاً مطمئن شوید به همان وای‌فای مودم متصل هستید."
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    /**
+     * قطع اینترنت همه به جز گوشی کاربر
+     */
+    fun blockAllOtherDevices() {
+        val config = _modemConfig.value ?: return
+        val myMac = _myMacAddress.value
+        if (myMac.isEmpty()) {
+            _controlMessage.value = "❌ ابتدا MAC گوشی خود را شناسایی کنید (دکمه اسکن)"
+            return
+        }
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                // اتصال مجدد (session ممکن است منقضی شده باشد)
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    return@launch
+                }
+                val result = modemController.enableMacFiltering(config, myMac)
+                _controlMessage.value = if (result.isSuccess) {
+                    _isBlocking.value = true
+                    "✅ ${result.getOrDefault("")}"
+                } else {
+                    "❌ ${result.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    /**
+     * بازگردانی اینترنت همه دستگاه‌ها
+     */
+    fun restoreAllDevices() {
+        val config = _modemConfig.value ?: return
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    return@launch
+                }
+                val result = modemController.disableMacFiltering(config)
+                _controlMessage.value = if (result.isSuccess) {
+                    _isBlocking.value = false
+                    "✅ ${result.getOrDefault("")}"
+                } else {
+                    "❌ ${result.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun clearControlMessage() {
+        _controlMessage.value = null
     }
 }
