@@ -61,6 +61,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _natType = MutableStateFlow<NATType?>(null)
     val natType: StateFlow<NATType?> = _natType
 
+    // ✅ جدید: StateFlow برای وضعیت loading تست‌های پیشرفته
+    private val _isAdvancedLoading = MutableStateFlow(false)
+    val isAdvancedLoading: StateFlow<Boolean> = _isAdvancedLoading
+
     private val _language = MutableStateFlow("fa")
     val language: StateFlow<String> = _language
 
@@ -192,14 +196,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun runAdvancedTests() {
-        viewModelScope.launch {
-            try {
-                _ispInfo.value = advancedNetworkInfo.getISPInfo()
-                _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
-                _hasIPv6.value = advancedNetworkInfo.testIPv6()
-                _natType.value = advancedNetworkInfo.detectNATType()
-            } catch (e: Exception) { }
+    // ✅ تابع suspend شده با loading state
+    suspend fun runAdvancedTests() {
+        _isAdvancedLoading.value = true
+        try {
+            _ispInfo.value = advancedNetworkInfo.getISPInfo()
+            _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
+            _hasIPv6.value = advancedNetworkInfo.testIPv6()
+            _natType.value = advancedNetworkInfo.detectNATType()
+        } catch (e: Exception) {
+            // خطا را نادیده بگیر
+        } finally {
+            _isAdvancedLoading.value = false
         }
     }
 
