@@ -1,6 +1,5 @@
 package com.ali.internetdoctor2.ui.screens
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +70,13 @@ fun ModemListScreen(navController: NavController) {
                 }
             }
 
-            // لیست مودم‌ها (Tenda اضافه شد)
+            // ✅ هشدار VPN
+            VpnWarningCard(
+                modifier = Modifier.fillMaxWidth(),
+                customMessage = "برای دسترسی به مودم، VPN باید خاموش باشد."
+            )
+
+            // لیست مودم‌ها
             val modems = listOf(
                 "192.168.1.1" to "مودم پیش‌فرض (TP-Link/D-Link)",
                 "192.168.0.1" to "مودم Tenda/D-Link/Netgear",
@@ -84,8 +89,9 @@ fun ModemListScreen(navController: NavController) {
                 AnimatedCard(index = index + 1) {
                     Surface(
                         onClick = {
-                            val encodedUrl = Uri.encode("http://$ip")
-                            navController.navigate("modem_panel/$encodedUrl")
+                            // ✅ URL encode ساده
+                            val url = "http://$ip"
+                            navController.navigate("modem_panel/$url")
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
