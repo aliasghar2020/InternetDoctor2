@@ -106,7 +106,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _themeMode = MutableStateFlow(ThemeManager.ThemeMode.SYSTEM)
     val themeMode: StateFlow<ThemeManager.ThemeMode> = _themeMode
 
-    // ✅ جدید: اطلاعات شبکه موبایل برای مقایسه ISP
     private val _mobileNetworkInfo = MutableStateFlow<MobileNetworkInfo?>(null)
     val mobileNetworkInfo: StateFlow<MobileNetworkInfo?> = _mobileNetworkInfo
 
@@ -130,7 +129,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isAutoTestEnabled.value = AutoTestManager.isAutoTestEnabled(application)
         _autoTestInterval.value = AutoTestManager.getIntervalMinutes(application)
         _themeMode.value = ThemeManager.loadTheme(application)
-        // ✅ بارگذاری اطلاعات شبکه موبایل
         _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
     }
 
@@ -146,7 +144,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val result = analyzer.analyzeNetwork(_selectedServer.value)
                 _diagnosisResult.value = result
-                // ✅ به‌روزرسانی اطلاعات موبایل بعد از هر تست
                 _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
                 addToHistory(result)
             } catch (e: Exception) {
@@ -414,7 +411,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _themeMode.value = theme
     }
 
-    // ✅ تابع جدید: دریافت اطلاعات شبکه موبایل
     fun getMobileNetworkInfo(): MobileNetworkInfo? {
         return networkInfoProvider.getMobileNetworkInfo()
     }
+}
