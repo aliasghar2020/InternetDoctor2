@@ -2,6 +2,7 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,9 +22,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -242,9 +240,9 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ========== دکمه‌های عملیات ==========
+                // ========== دکمه اشتراک‌گذاری ==========
                 AnimatedCard(index = 6) {
-                    GradientButton(
+                    Button(
                         onClick = {
                             val shareText = buildString {
                                 append("📊 نتایج تست اینترنت:\n\n").append(diagnosis.summary)
@@ -258,8 +256,14 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                             }
                             context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
                         },
-                        gradient = AppGradients.BlueGradient,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.Primary,
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.Share, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
@@ -267,11 +271,18 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
+                // ========== دکمه PDF ==========
                 AnimatedCard(index = 7) {
-                    GradientButton(
+                    Button(
                         onClick = { viewModel.exportPdf(diagnosis) },
-                        gradient = AppGradients.PurpleGradient,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.Purple,
+                            contentColor = Color.White
+                        )
                     ) {
                         Icon(Icons.Default.PictureAsPdf, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
@@ -279,15 +290,26 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
+                // ========== دکمه تغییر زبان ==========
                 AnimatedCard(index = 8) {
                     OutlinedButton(
                         onClick = { viewModel.changeLanguage(if (language == "fa") "en" else "fa") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = AppShapes.ButtonShape
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = AppColors.Primary
+                        ),
+                        border = BorderStroke(2.dp, AppColors.Primary)
                     ) {
-                        Icon(Icons.Default.Language, null)
+                        Icon(Icons.Default.Language, null, tint = AppColors.Primary)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (language == "fa") "Switch to English" else "تغییر به فارسی")
+                        Text(
+                            if (language == "fa") "Switch to English" else "تغییر به فارسی",
+                            color = AppColors.Primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -299,14 +321,30 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     ) {
                         OutlinedButton(
                             onClick = { navController.popBackStack() },
-                            modifier = Modifier.weight(1f),
-                            shape = AppShapes.ButtonShape
-                        ) { Text("بازگشت") }
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = AppShapes.ButtonShape,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = AppColors.Primary
+                            ),
+                            border = BorderStroke(2.dp, AppColors.Primary)
+                        ) { 
+                            Text("بازگشت", color = AppColors.Primary, fontWeight = FontWeight.Bold) 
+                        }
                         Button(
                             onClick = { navController.navigate("modem_list") },
-                            modifier = Modifier.weight(1f),
-                            shape = AppShapes.ButtonShape
-                        ) { Text("پنل مودم") }
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = AppShapes.ButtonShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppColors.Primary,
+                                contentColor = Color.White
+                            )
+                        ) { 
+                            Text("پنل مودم", color = Color.White, fontWeight = FontWeight.Bold) 
+                        }
                     }
                 }
 
@@ -328,7 +366,7 @@ fun StatCard(
     value: String,
     unit: String,
     label: String,
-    gradient: Brush,
+    gradient: androidx.compose.ui.graphics.Brush,
     modifier: Modifier = Modifier
 ) {
     GradientCard(
