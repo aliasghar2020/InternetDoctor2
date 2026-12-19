@@ -119,9 +119,7 @@ class ProblemAnalyzer(private val context: Context) {
             val dur = (System.currentTimeMillis() - startTime) / 1000.0
             if (dur <= 0 || totalBytes < 1000) return 0.0
             String.format("%.2f", (totalBytes * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) {
-            0.0
-        }
+        } catch (e: Exception) { 0.0 }
     }
 
     private fun measureUploadRobust(): Double {
@@ -157,24 +155,52 @@ class ProblemAnalyzer(private val context: Context) {
             val dur = (System.currentTimeMillis() - startTime) / 1000.0
             if (dur <= 0) return 0.0
             String.format("%.2f", (payloadSize * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) {
-            0.0
-        }
+        } catch (e: Exception) { 0.0 }
     }
 
+    // ✅ تابع اصلاح‌شده با پشتیبانی کامل از موبایل
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
         val isHealthy = quality.pingMs <= 200 &&
                 quality.packetLossPercent <= 10.0 &&
                 quality.downloadSpeedMbps >= 1.0
 
+        // ✅ تشخیص نوع اتصال
+        val connectionType = networkInfoProvider.getConnectionType()
+        val connectionIcon = networkInfoProvider.getConnectionIcon()
+        val connectionName = networkInfoProvider.getConnectionTypeName()
+
+        // ✅ اطلاعات موبایل
+        val mobileInfo = networkInfoProvider.getMobileNetworkInfo()
+
         val summary = buildString {
             append("📊 نتایج تست (${server.displayName}):\n\n")
+            append("• نوع اتصال: $connectionIcon $connectionName\n")
+            
+            if (mobileInfo != null) {
+                append("• اپراتور: ${mobileInfo.operatorName}\n")
+                append("• نوع شبکه: ${mobileInfo.networkType}\n")
+                if (mobileInfo.isRoaming) {
+                    append("• ⚠️ در حالت Roaming هستید\n")
+                }
+            }
+            
+            append("\n")
             append("• پینگ: ${quality.pingMs} ms\n")
             append("• جیتر: ${quality.jitterMs} ms\n")
             append("• سرعت دانلود: ${quality.downloadSpeedMbps} Mbps\n")
             append(if (quality.uploadSpeedMbps > 0) "• سرعت آپلود: ${quality.uploadSpeedMbps} Mbps\n" else "• سرعت آپلود: تست نشد (محدودیت شبکه)\n")
             append("• افت بسته: ${quality.packetLossPercent}%\n")
-            append("• سیگنال: ${if (quality.signalStrengthDbm <= -120) "غیرفعال (داده موبایل)" else "${quality.signalStrengthDbm} dBm"}\n\n")
+            
+            // ✅ سیگنال بر اساس نوع اتصال
+            if (connectionType == ConnectionType.WIFI) {
+                append("• سیگنال WiFi: ${quality.signalStrengthDbm} dBm\n")
+            } else if (connectionType == ConnectionType.MOBILE && mobileInfo != null) {
+                append("• سیگنال موبایل: ${mobileInfo.signalDbm} dBm\n")
+            } else {
+                append("• سیگنال: ${quality.signalStrengthDbm} dBm\n")
+            }
+            
+            append("\n")
             if (!isHealthy) {
                 when {
                     quality.pingMs > 200 -> append("⚠️ پینگ بالا - احتمال VPN یا نویز شبکه\n")
