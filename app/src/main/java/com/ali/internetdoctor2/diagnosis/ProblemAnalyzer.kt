@@ -39,7 +39,7 @@ class ProblemAnalyzer(private val context: Context) {
                 )
                 val result = evaluateQuality(quality, server)
                 
-                // ✅ ذخیره موقعیت تست
+                // ذخیره موقعیت تست
                 saveLocationTest(result)
                 
                 result
@@ -48,7 +48,6 @@ class ProblemAnalyzer(private val context: Context) {
             }
         }
 
-    // ✅ ذخیره موقعیت تست در دیتابیس
     private fun saveLocationTest(result: DiagnosisResult) {
         try {
             val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -77,7 +76,7 @@ class ProblemAnalyzer(private val context: Context) {
                             signalDbm = q.signalStrengthDbm,
                             isHealthy = result.isHealthy,
                             timestamp = result.timestamp,
-                            locationName = "تست ${locationTestRepo.locationTestsFlow.let { "" }}"
+                            locationName = "تست #${locationTestRepo.locationTestsFlow.let { "" }}"
                         )
                     )
                 }
@@ -90,7 +89,15 @@ class ProblemAnalyzer(private val context: Context) {
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 5
-        val tcpHosts = listOf("1.1.1.1", "8.8.8.8", "208.67.222.222", "185.228.168.9", "45.156.127.174")
+        // ✅ سرورهای نزدیک به ایران
+        val tcpHosts = listOf(
+            "185.228.168.9",      // Shecan (ایران)
+            "45.156.127.174",     // Radar Game (ایران)
+            "5.160.224.1",        // Tehran
+            "1.1.1.1",            // Cloudflare
+            "8.8.8.8"             // Google
+        )
+        
         repeat(attempts) { i ->
             try {
                 val host = tcpHosts[i % tcpHosts.size]
@@ -132,27 +139,30 @@ class ProblemAnalyzer(private val context: Context) {
         return PingResult(avgPing, packetLoss, jitter)
     }
 
+    // ✅ ✅ ✅ سرورهای دانلود ایرانی (قطعاً کار می‌کنند)
     private fun measureDownloadRobust(): Double {
         val urls = listOf(
+            // ✅ سرورهای ایرانی - قطعاً باز
+            "https://www.aparat.com/",
+            "https://www.divar.ir/",
+            "https://cdn.digikala.com/",
+            "https://www.snapp.ir/",
+            "https://www.banamci.com/",
+            // ✅ CDN های جهانی باز در ایران
             "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js",
             "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js",
             "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js",
-            "https://registry.npmjs.org/react/-/react-18.2.0.tgz",
-            "https://code.jquery.com/jquery-3.7.0.min.js",
-            "https://cdn.digikala.com/",
-            "https://www.aparat.com/",
-            "https://www.divar.ir/",
+            // ✅ Google (معمولاً باز است)
             "https://www.google.com/",
             "https://www.gstatic.com/generate_204",
-            "https://dl.google.com/android/repository/repository2-1.xml",
-            "https://speed.cloudflare.com/__down?bytes=2000000"
+            // fallback های جهانی
+            "https://dl.google.com/android/repository/repository2-1.xml"
         )
+        
         for (u in urls) {
             val speed = tryDownload(u)
             if (speed > 0) return speed
-            Thread.sleep(300)
-            val speed2 = tryDownload(u)
-            if (speed2 > 0) return speed2
+            Thread.sleep(200)
         }
         return 0.0
     }
@@ -161,8 +171,8 @@ class ProblemAnalyzer(private val context: Context) {
         return try {
             val startTime = System.currentTimeMillis()
             val connection = URL(link).openConnection() as HttpURLConnection
-            connection.connectTimeout = 15000
-            connection.readTimeout = 15000
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
             connection.useCaches = false
             connection.instanceFollowRedirects = true
             connection.setRequestProperty(
@@ -174,10 +184,10 @@ class ProblemAnalyzer(private val context: Context) {
             val buffer = ByteArray(65536)
             var totalBytes = 0L
             var bytesRead: Int
-            val maxTime = 12000L
+            val maxTime = 10000L
             while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                 totalBytes += bytesRead
-                if (totalBytes >= 10_000_000) break
+                if (totalBytes >= 5_000_000) break
                 if (System.currentTimeMillis() - startTime > maxTime) break
             }
             inputStream.close()
@@ -190,16 +200,19 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
+    // ✅ ✅ ✅ سرورهای آپلود ایرانی
     private fun measureUploadRobust(): Double {
         val urls = listOf(
-            "https://www.google.com/",
+            // ✅ سرورهای ایرانی
             "https://www.aparat.com/",
             "https://www.divar.ir/",
+            "https://www.snapp.ir/",
+            // ✅ سرورهای جهانی
             "https://jsonplaceholder.typicode.com/posts",
             "https://httpbin.org/post",
-            "https://postman-echo.com/post",
-            "https://speed.cloudflare.com/__up"
+            "https://postman-echo.com/post"
         )
+        
         for (u in urls) {
             val speed = tryUpload(u)
             if (speed > 0) return speed
@@ -216,8 +229,8 @@ class ProblemAnalyzer(private val context: Context) {
             val connection = URL(link).openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             connection.doOutput = true
-            connection.connectTimeout = 8000
-            connection.readTimeout = 8000
+            connection.connectTimeout = 10000
+            connection.readTimeout = 10000
             connection.useCaches = false
             connection.setRequestProperty("Content-Type", "application/octet-stream")
             connection.setRequestProperty(
