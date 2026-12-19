@@ -1,30 +1,26 @@
 package com.ali.internetdoctor2.service
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
+import android.content.Intent
 
 object AutoTestManager {
 
     private const val PREFS_NAME = "auto_test_prefs"
     private const val KEY_ENABLED = "auto_test_enabled"
     private const val KEY_INTERVAL = "auto_test_interval_minutes"
+    private const val REQUEST_CODE = 1001
 
     fun enableAutoTest(context: Context, intervalMinutes: Int = 30) {
         savePreference(context, KEY_ENABLED, true)
         savePreference(context, KEY_INTERVAL, intervalMinutes)
-        scheduleWork(context, intervalMinutes)
+        scheduleAlarm(context, intervalMinutes)
     }
 
     fun disableAutoTest(context: Context) {
         savePreference(context, KEY_ENABLED, false)
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniqueWork(SpeedTestWorker.WORK_NAME)
+        cancelAlarm(context)
     }
 
     fun isAutoTestEnabled(context: Context): Boolean {
@@ -37,29 +33,31 @@ object AutoTestManager {
         return prefs.getInt(KEY_INTERVAL, 30)
     }
 
-    private fun scheduleWork(context: Context, intervalMinutes: Int) {
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniqueWork(SpeedTestWorker.WORK_NAME)
-
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val workRequest = PeriodicWorkRequestBuilder<SpeedTestWorker>(
-            intervalMinutes.toLong(), TimeUnit.MINUTES
+    private fun scheduleAlarm(context: Context, intervalMinutes: Int) {
+        cancelAlarm(context)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AutoTestReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context, REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-            .setConstraints(constraints)
-            .setBackoffCriteria(
-                BackoffPolicy.LINEAR,
-                10, TimeUnit.MINUTES
-            )
-            .build()
-
-        workManager.enqueueUniquePeriodicWork(
-            SpeedTestWorker.WORK_NAME,
-            ExistingPeriodicWorkPolicy.REPLACE,
-            workRequest
+        val intervalMillis = intervalMinutes * 60 * 1000L
+        alarmManager.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis() + intervalMillis,
+            intervalMillis,
+            pendingIntent
         )
+    }
+
+    private fun cancelAlarm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AutoTestReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context, REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
     }
 
     private fun savePreference(context: Context, key: String, value: Any) {
