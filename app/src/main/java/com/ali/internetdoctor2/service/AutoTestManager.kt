@@ -10,50 +10,32 @@ object AutoTestManager {
     private const val KEY_ENABLED = "auto_test_enabled"
     private const val KEY_INTERVAL = "auto_test_interval_minutes"
 
-    /**
-     * فعال‌سازی تست خودکار
-     */
     fun enableAutoTest(context: Context, intervalMinutes: Int = 30) {
         savePreference(context, KEY_ENABLED, true)
         savePreference(context, KEY_INTERVAL, intervalMinutes)
         scheduleWork(context, intervalMinutes)
     }
 
-    /**
-     * غیرفعال‌سازی تست خودکار
-     */
     fun disableAutoTest(context: Context) {
         savePreference(context, KEY_ENABLED, false)
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(SpeedTestWorker.WORK_NAME)
     }
 
-    /**
-     * بررسی وضعیت فعال بودن
-     */
     fun isAutoTestEnabled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getBoolean(KEY_ENABLED, false)
     }
 
-    /**
-     * گرفتن فاصله زمانی
-     */
     fun getIntervalMinutes(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getInt(KEY_INTERVAL, 30)
     }
 
-    /**
-     * زمان‌بندی کار
-     */
     private fun scheduleWork(context: Context, intervalMinutes: Int) {
         val workManager = WorkManager.getInstance(context)
-
-        // لغو کار قبلی
         workManager.cancelUniqueWork(SpeedTestWorker.WORK_NAME)
 
-        // ساخت درخواست کار
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -68,7 +50,6 @@ object AutoTestManager {
             )
             .build()
 
-        // زمان‌بندی
         workManager.enqueueUniquePeriodicWork(
             SpeedTestWorker.WORK_NAME,
             ExistingPeriodicWorkPolicy.REPLACE,
