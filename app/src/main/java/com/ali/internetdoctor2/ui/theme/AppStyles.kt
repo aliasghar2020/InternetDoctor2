@@ -176,7 +176,7 @@ fun StatBadge(
     }
 }
 
-// ========== دکمه گرادیانی ==========
+// ========== دکمه گرادیانی (اصلاح‌شده) ==========
 @Composable
 fun GradientButton(
     onClick: () -> Unit,
@@ -185,22 +185,28 @@ fun GradientButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    Surface(
+    Box(
         modifier = modifier
             .shadow(4.dp, AppShapes.ButtonShape)
             .clip(AppShapes.ButtonShape)
-            .background(gradient),
-        onClick = onClick,
-        enabled = enabled
     ) {
-        Row(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp, horizontal = 20.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
+                .background(gradient),
+            shape = AppShapes.ButtonShape,
+            onClick = onClick,
+            enabled = enabled
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp, horizontal = 20.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 }
 
