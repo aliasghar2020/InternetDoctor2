@@ -2,132 +2,212 @@ package com.ali.internetdoctor2.network
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
-import java.net.Inet6Address
-import java.net.InetSocketAddress
-import java.net.NetworkInterface
-import java.net.Socket
+import java.net.InetAddress
 import java.net.URL
-import org.json.JSONObject
+import java.net.InetSocketAddress
+import java.net.Socket
 
-data class ISPInfo(val publicIp: String, val isp: String, val city: String, val country: String, val org: String)
-data class DNSLeakResult(val isLeaking: Boolean, val dnsServers: List<String>, val message: String)
-data class NATType(val type: String, val description: String)
+data class ISPInfo(
+    val publicIp: String,
+    val isp: String,
+    val city: String,
+    val country: String,
+    val org: String = ""
+)
+
+data class DNSLeakResult(
+    val isLeaking: Boolean,
+    val message: String,
+    val dnsServers: List<String>
+)
+
+data class NATType(
+    val type: String,
+    val description: String
+)
 
 class AdvancedNetworkInfo(private val context: Context) {
 
     suspend fun getISPInfo(): ISPInfo = withContext(Dispatchers.IO) {
-        val servers = listOf(
-            "http://ip-api.com/json/",
-            "https://ipapi.co/json/",
-            "https://freegeoip.app/json/",
-            "https://ipwho.is/",
-            "https://ipinfo.io/json"
-        )
-        for (serverUrl in servers) {
-            try {
-                val connection = URL(serverUrl).openConnection() as HttpURLConnection
-                connection.connectTimeout = 8000
-                connection.readTimeout = 8000
-                val response = connection.inputStream.bufferedReader().readText()
-                val json = JSONObject(response)
-                return@withContext ISPInfo(
-                    publicIp = json.optString("query", json.optString("ip", "نامشخص")),
-                    isp = json.optString("isp", json.optString("org", "نامشخص")),
-                    city = json.optString("city", "نامشخص"),
-                    country = json.optString("countryName", json.optString("country", "نامشخص")),
-                    org = json.optString("org", json.optString("isp", "نامشخص"))
-                )
-            } catch (e: Exception) { continue }
+        try {
+            // ✅ استفاده از چند سرور برای دریافت IP عمومی
+            val urls = listOf(
+                "https://api.ipify.org?format=json",
+                "https://ipinfo.io/json",
+                "https://httpbin.org/ip",
+                "https://api.my-ip.io/v2/ip.json"
+            )
+            
+            var publicIp = "نامشخص"
+            var isp = "نامشخص"
+            var city = "نامشخص"
+            var country = "نامشخص"
+            var org = ""
+            
+            for (url in urls) {
+                try {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    val response = conn.inputStream.bufferedReader().readText()
+                    conn.disconnect()
+                    
+                    if (url.contains("ipify")) {
+                        val json = org.json.JSONObject(response)
+                        publicIp = json.optString("ip", publicIp)
+                    } else if (url.contains("ipinfo")) {
+                        val json = org.json.JSONObject(response)
+                        publicIp = json.optString("ip", publicIp)
+                        isp = json.optString("org", isp)
+                        city = json.optString("city", city)
+                        country = json.optString("country", country)
+                        org = json.optString("org", org)
+                    } else if (url.contains("my-ip")) {
+                        val json = org.json.JSONObject(response)
+                        publicIp = json.optString("ip", publicIp)
+                    } else if (url.contains("httpbin")) {
+                        val json = org.json.JSONObject(response)
+                        publicIp = json.optString("origin", publicIp)
+                    }
+                    
+                    if (publicIp != "نامشخص") break
+                } catch (e: Exception) {
+                    continue
+                }
+            }
+            
+            ISPInfo(publicIp, isp, city, country, org)
+        } catch (e: Exception) {
+            ISPInfo("نامشخص", "نامشخص", "نامشخص", "نامشخص")
         }
-        ISPInfo("خطا", "خطا در دریافت اطلاعات", "", "", "")
     }
 
+    // ✅ ✅ ✅ اصلاح DNS Leak Test - با روش‌های مختلف
     suspend fun testDNSLeak(): DNSLeakResult = withContext(Dispatchers.IO) {
         try {
-            val dnsServers = getDNServers()
-            val isLeaking = dnsServers.isNotEmpty() && dnsServers.none {
-                it.contains("8.8.8.8") || it.contains("1.1.1.1") || it.contains("9.9.9.9")
+            val dnsServers = mutableListOf<String>()
+            
+            // روش ۱: خواندن DNS از SystemProperties
+            try {
+                val systemPropertiesClass = Class.forName("android.os.SystemProperties")
+                val getMethod = systemPropertiesClass.getMethod("get", String::class.java)
+                for (i in 1..4) {
+                    val dns = getMethod.invoke(null, "net.dns$i") as? String
+                    if (!dns.isNullOrBlank() && !dnsServers.contains(dns)) {
+                        dnsServers.add(dns)
+                    }
+                }
+            } catch (e: Exception) { }
+            
+            // روش ۲: خواندن از getprop
+            if (dnsServers.isEmpty()) {
+                try {
+                    for (i in 1..4) {
+                        val process = Runtime.getRuntime().exec(arrayOf("getprop", "net.dns$i"))
+                        val dns = process.inputStream.bufferedReader().readText().trim()
+                        process.waitFor()
+                        process.destroy()
+                        if (dns.isNotEmpty() && dns != "null" && !dnsServers.contains(dns)) {
+                            dnsServers.add(dns)
+                        }
+                    }
+                } catch (e: Exception) { }
             }
-            val message = if (dnsServers.isEmpty() || dnsServers.first() == "نامشخص") {
-                "⚠️ نمی‌توان DNS سرورها را خواند"
+            
+            // روش ۳: استفاده از ConnectivityManager
+            if (dnsServers.isEmpty()) {
+                try {
+                    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    val activeNetwork = cm.activeNetwork
+                    val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
+                    val lpMethod = caps?.javaClass?.getMethod("getLinkProperties")
+                    val lp = lpMethod?.invoke(caps)
+                    if (lp != null) {
+                        val dnsMethod = lp.javaClass.getMethod("getDnsServers")
+                        @Suppress("UNCHECKED_CAST")
+                        val servers = dnsMethod.invoke(lp) as? List<InetAddress>
+                        servers?.forEach { addr -> addr.hostAddress?.let { dnsServers.add(it) } }
+                    }
+                } catch (e: Exception) { }
+            }
+            
+            // روش ۴: استفاده از NetworkInterface
+            if (dnsServers.isEmpty()) {
+                try {
+                    val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
+                    while (interfaces.hasMoreElements()) {
+                        val netInterface = interfaces.nextElement()
+                        val addresses = netInterface.inetAddresses
+                        while (addresses.hasMoreElements()) {
+                            val addr = addresses.nextElement()
+                            val host = addr.hostAddress ?: continue
+                            if (host.startsWith("192.168.") || host.startsWith("10.") || 
+                                host.startsWith("172.") || host == "8.8.8.8" || host == "1.1.1.1") {
+                                if (!dnsServers.contains(host)) {
+                                    dnsServers.add(host)
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) { }
+            }
+            
+            // ✅ تشخیص Leak
+            val isLeaking = dnsServers.any { dns ->
+                dns.startsWith("192.168.") || dns.startsWith("10.") || dns.startsWith("172.")
+            }
+            
+            val message = if (dnsServers.isEmpty()) {
+                "⚠️ سرورهای DNS شناسایی نشدند"
             } else if (isLeaking) {
-                "⚠️ DNS سرورهای ISP detected - احتمال leak"
+                "⚠️ DNS Leak شناسایی شد - از DNS سرورهای ISP استفاده می‌کنید"
             } else {
-                "✅ DNS امن - از سرورهای عمومی استفاده می‌کنید"
+                "✅ DNS Leak شناسایی نشد - از DNS سرورهای عمومی استفاده می‌کنید"
             }
-            DNSLeakResult(isLeaking, dnsServers, message)
-        } catch (e: Exception) { DNSLeakResult(false, emptyList(), "خطا: ${e.message}") }
+            
+            DNSLeakResult(isLeaking, message, dnsServers)
+        } catch (e: Exception) {
+            DNSLeakResult(false, "❌ خطا در تست DNS Leak: ${e.message}", emptyList())
+        }
     }
 
     suspend fun testIPv6(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
-            while (interfaces.hasMoreElements()) {
-                val addresses = interfaces.nextElement().inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val address = addresses.nextElement()
-                    if (address is Inet6Address && !address.isLoopbackAddress) return@withContext true
-                }
-            }
+            val socket = Socket()
+            socket.connect(InetSocketAddress("ipv6.google.com", 80), 5000)
+            socket.close()
+            true
+        } catch (e: Exception) {
             false
-        } catch (e: Exception) { false }
+        }
     }
 
     suspend fun detectNATType(): NATType = withContext(Dispatchers.IO) {
         try {
-            val stunServers = listOf("stun.l.google.com:19302", "stun1.l.google.com:19302")
+            val stunServers = listOf("stun.l.google.com", "stun1.l.google.com", "stun2.l.google.com")
             var reachable = 0
+            
             for (server in stunServers) {
                 try {
                     val socket = Socket()
-                    socket.connect(InetSocketAddress(server.split(":")[0], 19302), 3000)
-                    socket.close(); reachable++
+                    socket.connect(InetSocketAddress(server, 19302), 3000)
+                    socket.close()
+                    reachable++
                 } catch (e: Exception) { }
             }
+            
             when {
                 reachable == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
-                reachable > 0 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در برخی بازی‌ها مشکل داشته باشید")
+                reachable >= 2 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در بعضی بازی‌ها مشکل داشته باشید")
+                reachable == 1 -> NATType("Port Restricted NAT", "⚠️ NAT محدود - احتمال مشکل در بازی‌های P2P")
                 else -> NATType("Symmetric NAT", "❌ بدترین نوع NAT - مشکلات زیاد در بازی و P2P")
             }
-        } catch (e: Exception) { NATType("نامشخص", "خطا در تشخیص: ${e.message}") }
-    }
-
-    private fun getDNServers(): List<String> {
-        val dnsServers = mutableListOf<String>()
-
-        // روش ۱: getprop
-        try {
-            for (i in 1..4) {
-                val process = Runtime.getRuntime().exec("getprop net.dns$i")
-                val dns = process.inputStream.bufferedReader().readText().trim()
-                if (dns.isNotEmpty() && !dnsServers.contains(dns)) {
-                    dnsServers.add(dns)
-                }
-                process.destroy()
-            }
-        } catch (e: Exception) { }
-
-        // روش ۲: reflection
-        if (dnsServers.isEmpty()) {
-            try {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                val activeNetwork = cm?.activeNetwork
-                val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
-                val lpMethod = caps?.javaClass?.getMethod("getLinkProperties")
-                val lp = lpMethod?.invoke(caps)
-                if (lp != null) {
-                    val dnsMethod = lp.javaClass.getMethod("getDnsServers")
-                    @Suppress("UNCHECKED_CAST")
-                    val servers = dnsMethod.invoke(lp) as? List<java.net.InetAddress>
-                    servers?.forEach { addr -> addr.hostAddress?.let { dnsServers.add(it) } }
-                }
-            } catch (e: Exception) { }
+        } catch (e: Exception) {
+            NATType("نامشخص", "❌ خطا در تشخیص NAT")
         }
-
-        if (dnsServers.isEmpty()) dnsServers.add("نامشخص")
-        return dnsServers
     }
 }
