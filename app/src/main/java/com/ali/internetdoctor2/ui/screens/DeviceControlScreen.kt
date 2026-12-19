@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -110,6 +111,12 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     )
                 }
             }
+
+            // ========== ✅ کارت هشدار VPN ==========
+            VpnWarningCard(
+                modifier = Modifier.fillMaxWidth(),
+                customMessage = "برای قطع اینترنت بقیه، VPN باید خاموش باشد تا بتوانیم به مودم متصل شویم."
+            )
 
             // ========== کارت وضعیت اتصال گوشی ==========
             AnimatedCard(index = 1) {
