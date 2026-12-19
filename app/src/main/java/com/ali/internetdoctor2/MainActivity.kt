@@ -1,12 +1,14 @@
 package com.ali.internetdoctor2
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.ali.internetdoctor2.ui.navigation.AppNavigation
 import com.ali.internetdoctor2.ui.screens.SplashScreen
 import com.ali.internetdoctor2.utils.LanguageManager
@@ -23,19 +27,18 @@ import com.ali.internetdoctor2.utils.LanguageManager
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // ✅ رنگ نوار وضعیت آبی تیره
         window.statusBarColor = Color.parseColor("#003d7a")
-
         val savedLang = LanguageManager.getLanguage(this)
         LanguageManager.applyLanguage(this, savedLang)
+
+        // ✅ درخواست دسترسی‌های لازم
+        requestRequiredPermissions()
 
         setContent {
             val isDark = isSystemInDarkTheme()
             val colorScheme = if (isDark) darkColorScheme() else lightColorScheme()
             var showSplash by remember { mutableStateOf(true) }
 
-            // ✅ فونت Vazirmatn
             val vazirFontFamily = FontFamily(
                 Font(R.font.vazirmatn_regular, FontWeight.Normal),
                 Font(R.font.vazirmatn_regular, FontWeight.Light),
@@ -44,10 +47,13 @@ class MainActivity : ComponentActivity() {
                 Font(R.font.vazirmatn_bold, FontWeight.Black)
             )
 
-            MaterialTheme(colorScheme = colorScheme) {
-                // ✅ اعمال فونت به کل برنامه
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = MaterialTheme.typography
+            ) {
                 CompositionLocalProvider(
-                    LocalTextStyle provides LocalTextStyle.current.copy(
+                    androidx.compose.material3.LocalTextStyle provides
+                    androidx.compose.material3.LocalTextStyle.current.copy(
                         fontFamily = vazirFontFamily
                     )
                 ) {
@@ -60,6 +66,38 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    // ✅ درخواست دسترسی‌های Location و Phone برای خواندن سیگنال موبایل
+    private fun requestRequiredPermissions() {
+        val permissions = mutableListOf<String>()
+
+        // دسترسی Location (برای getAllCellInfo - سیگنال و نوع شبکه)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+
+        // دسترسی Phone State (برای اطلاعات اپراتور)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.add(Manifest.permission.READ_PHONE_STATE)
+        }
+
+        // دسترسی نوتیفیکیشن (اندروید ۱۳+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        if (permissions.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 100)
         }
     }
 }
