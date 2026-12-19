@@ -2,14 +2,13 @@ package com.ali.internetdoctor2.network
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.URL
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
+import org.json.JSONObject
 
 data class ISPInfo(
     val publicIp: String,
@@ -34,7 +33,6 @@ class AdvancedNetworkInfo(private val context: Context) {
 
     suspend fun getISPInfo(): ISPInfo = withContext(Dispatchers.IO) {
         try {
-            // ✅ استفاده از چند سرور برای دریافت IP عمومی
             val urls = listOf(
                 "https://api.ipify.org?format=json",
                 "https://ipinfo.io/json",
@@ -57,20 +55,20 @@ class AdvancedNetworkInfo(private val context: Context) {
                     conn.disconnect()
                     
                     if (url.contains("ipify")) {
-                        val json = org.json.JSONObject(response)
+                        val json = JSONObject(response)
                         publicIp = json.optString("ip", publicIp)
                     } else if (url.contains("ipinfo")) {
-                        val json = org.json.JSONObject(response)
+                        val json = JSONObject(response)
                         publicIp = json.optString("ip", publicIp)
                         isp = json.optString("org", isp)
                         city = json.optString("city", city)
                         country = json.optString("country", country)
                         org = json.optString("org", org)
                     } else if (url.contains("my-ip")) {
-                        val json = org.json.JSONObject(response)
+                        val json = JSONObject(response)
                         publicIp = json.optString("ip", publicIp)
                     } else if (url.contains("httpbin")) {
-                        val json = org.json.JSONObject(response)
+                        val json = JSONObject(response)
                         publicIp = json.optString("origin", publicIp)
                     }
                     
@@ -86,12 +84,11 @@ class AdvancedNetworkInfo(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ اصلاح DNS Leak Test - با روش‌های مختلف
     suspend fun testDNSLeak(): DNSLeakResult = withContext(Dispatchers.IO) {
         try {
             val dnsServers = mutableListOf<String>()
             
-            // روش ۱: خواندن DNS از SystemProperties
+            // روش ۱: SystemProperties
             try {
                 val systemPropertiesClass = Class.forName("android.os.SystemProperties")
                 val getMethod = systemPropertiesClass.getMethod("get", String::class.java)
@@ -103,7 +100,7 @@ class AdvancedNetworkInfo(private val context: Context) {
                 }
             } catch (e: Exception) { }
             
-            // روش ۲: خواندن از getprop
+            // روش ۲: getprop
             if (dnsServers.isEmpty()) {
                 try {
                     for (i in 1..4) {
@@ -118,45 +115,22 @@ class AdvancedNetworkInfo(private val context: Context) {
                 } catch (e: Exception) { }
             }
             
-            // روش ۳: استفاده از ConnectivityManager
+            // روش ۳: ConnectivityManager
             if (dnsServers.isEmpty()) {
                 try {
                     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                     val activeNetwork = cm.activeNetwork
                     val caps = activeNetwork?.let { cm.getNetworkCapabilities(it) }
-                    val lpMethod = caps?.javaClass?.getMethod("getLinkProperties")
-                    val lp = lpMethod?.invoke(caps)
-                    if (lp != null) {
-                        val dnsMethod = lp.javaClass.getMethod("getDnsServers")
+                    if (caps != null) {
+                        val dnsMethod = caps.javaClass.getMethod("getDnsServers")
                         @Suppress("UNCHECKED_CAST")
-                        val servers = dnsMethod.invoke(lp) as? List<InetAddress>
+                        val servers = dnsMethod.invoke(caps) as? List<java.net.InetAddress>
                         servers?.forEach { addr -> addr.hostAddress?.let { dnsServers.add(it) } }
                     }
                 } catch (e: Exception) { }
             }
             
-            // روش ۴: استفاده از NetworkInterface
-            if (dnsServers.isEmpty()) {
-                try {
-                    val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
-                    while (interfaces.hasMoreElements()) {
-                        val netInterface = interfaces.nextElement()
-                        val addresses = netInterface.inetAddresses
-                        while (addresses.hasMoreElements()) {
-                            val addr = addresses.nextElement()
-                            val host = addr.hostAddress ?: continue
-                            if (host.startsWith("192.168.") || host.startsWith("10.") || 
-                                host.startsWith("172.") || host == "8.8.8.8" || host == "1.1.1.1") {
-                                if (!dnsServers.contains(host)) {
-                                    dnsServers.add(host)
-                                }
-                            }
-                        }
-                    }
-                } catch (e: Exception) { }
-            }
-            
-            // ✅ تشخیص Leak
+            // تشخیص Leak
             val isLeaking = dnsServers.any { dns ->
                 dns.startsWith("192.168.") || dns.startsWith("10.") || dns.startsWith("172.")
             }
@@ -202,8 +176,8 @@ class AdvancedNetworkInfo(private val context: Context) {
             
             when {
                 reachable == stunServers.size -> NATType("Full Cone NAT", "✅ بهترین نوع NAT - مناسب برای بازی و P2P")
-                reachable >= 2 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط - ممکن است در بعضی بازی‌ها مشکل داشته باشید")
-                reachable == 1 -> NATType("Port Restricted NAT", "⚠️ NAT محدود - احتمال مشکل در بازی‌های P2P")
+                reachable >= 2 -> NATType("Restricted Cone NAT", "⚠️ NAT متوسط")
+                reachable == 1 -> NATType("Port Restricted NAT", "⚠️ NAT محدود")
                 else -> NATType("Symmetric NAT", "❌ بدترین نوع NAT - مشکلات زیاد در بازی و P2P")
             }
         } catch (e: Exception) {
