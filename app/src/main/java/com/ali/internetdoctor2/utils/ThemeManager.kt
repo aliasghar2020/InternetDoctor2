@@ -41,4 +41,21 @@ object ThemeManager {
             ThemeMode.SYSTEM -> "سیستم 📱"
         }
     }
+
+    /**
+     * ✅ جدید: محاسبه اینکه آیا تم تاریک فعال است یا نه
+     */
+    fun isDarkMode(context: Context): Boolean {
+        val theme = _currentTheme.value
+        return when (theme) {
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+            ThemeMode.SYSTEM -> {
+                // تشخیص تم سیستم
+                val nightModeFlags = context.resources.configuration.uiMode and 
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                nightModeFlags == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            }
+        }
+    }
 }
