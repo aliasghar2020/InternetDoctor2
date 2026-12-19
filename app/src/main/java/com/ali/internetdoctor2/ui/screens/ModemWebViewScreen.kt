@@ -201,15 +201,15 @@ fun ModemWebViewScreen(
                                 }
                             }
 
-                            // ✅ حل مشکل Authorization Failed
+                            // ✅ حل مشکل Authorization Failed - استفاده از proceed به جای useCredentials
                             override fun onReceivedHttpAuthRequest(
                                 view: WebView?,
                                 handler: HttpAuthHandler?,
                                 host: String?,
                                 realm: String?
                             ) {
-                                // مودم‌ها معمولاً از admin/admin استفاده می‌کنند
-                                handler?.useCredentials("admin", "admin")
+                                // proceed در همه نسخه‌های API کار می‌کند
+                                handler?.proceed("admin", "admin")
                             }
 
                             override fun onReceivedLoginRequest(
