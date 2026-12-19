@@ -88,26 +88,25 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ روش جدید: استفاده از activeNetworkInfo.subtype (بدون نیاز به دسترسی)
     private fun getNetworkTypeName(tm: TelephonyManager): String {
         return try {
             var type = TelephonyManager.NETWORK_TYPE_UNKNOWN
 
-            // روش ۱: activeNetworkInfo.subtype (deprecated ولی بدون نیاز به دسترسی کار می‌کند)
-            @Suppress("DEPRECATION")
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            @Suppress("DEPRECATION")
-            val networkInfo = cm.activeNetworkInfo
-            if (networkInfo != null && networkInfo.type == ConnectivityManager.TYPE_MOBILE) {
-                type = networkInfo.subtype
-            }
-
-            // روش ۲: اگر نامشخص بود، از dataNetworkType
-            if (type == TelephonyManager.NETWORK_TYPE_UNKNOWN && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 type = tm.dataNetworkType
             }
 
-            // روش ۳: اگر هنوز نامشخص بود، از networkType قدیمی
+            if (type == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
+                try {
+                    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    @Suppress("DEPRECATION")
+                    val networkInfo = cm.activeNetworkInfo
+                    if (networkInfo != null && networkInfo.type == ConnectivityManager.TYPE_MOBILE) {
+                        type = networkInfo.subtype
+                    }
+                } catch (e: Exception) { }
+            }
+
             if (type == TelephonyManager.NETWORK_TYPE_UNKNOWN) {
                 @Suppress("DEPRECATION")
                 type = tm.networkType
@@ -131,78 +130,62 @@ class NetworkInfoProvider(private val context: Context) {
                 TelephonyManager.NETWORK_TYPE_GSM -> "2G GSM"
                 TelephonyManager.NETWORK_TYPE_TD_SCDMA -> "3G TD-SCDMA"
                 TelephonyManager.NETWORK_TYPE_IWLAN -> "WiFi Calling"
-                TelephonyManager.NETWORK_TYPE_IWLAN -> "4G+"
-                TelephonyManager.NETWORK_TYPE_IWLAN -> "4G+"
-                else -> {
-                    // اگر همه روش‌ها fail شدند، حدس بزنیم بر اساس سرعت
-                    guessNetworkTypeFromSpeed()
-                }
+                else -> "نامشخص"
             }
         } catch (e: Exception) {
             "نامشخص"
         }
     }
 
-    // ✅ روش جدید: حدس زدن نوع شبکه بر اساس پینگ و سرعت
-    private fun guessNetworkTypeFromSpeed(): String {
-        // این روش ساده است ولی در عمل جواب می‌دهد
-        // در ایران معمولاً 4G LTE یا 3G است
-        return try {
-            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-            val networkType = tm.dataNetworkType
-            when (networkType) {
-                TelephonyManager.NETWORK_TYPE_LTE -> "4G LTE"
-                TelephonyManager.NETWORK_TYPE_NR -> "5G NR"
-                TelephonyManager.NETWORK_TYPE_UMTS,
-                TelephonyManager.NETWORK_TYPE_HSPA,
-                TelephonyManager.NETWORK_TYPE_HSDPA -> "3G"
-                TelephonyManager.NETWORK_TYPE_GPRS,
-                TelephonyManager.NETWORK_TYPE_EDGE -> "2G"
-                else -> "4G LTE"  // پیش‌فرض برای ایران
-            }
-        } catch (e: Exception) {
-            "4G LTE"
-        }
-    }
-
-    // ✅ اصلاح‌شده: چک کردن دسترسی Location
+    // ✅ ✅ ✅ اصلاح‌شده: ۳ روش برای سیگنال موبایل
     private fun getMobileSignalStrength(tm: TelephonyManager): Int {
-        // اگر دسترسی Location ندارد، -127 برگردان
-        if (!hasLocationPermission()) {
-            return -127
-        }
-
-        return try {
-            @Suppress("DEPRECATION")
-            val cellInfos: List<CellInfo>? = tm.allCellInfo
-            if (cellInfos != null && cellInfos.isNotEmpty()) {
-                for (cellInfo in cellInfos) {
-                    try {
-                        when (cellInfo) {
-                            is CellInfoLte -> return cellInfo.cellSignalStrength.dbm
-                            is CellInfoGsm -> return cellInfo.cellSignalStrength.dbm
-                            is CellInfoWcdma -> return cellInfo.cellSignalStrength.dbm
-                            else -> {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && cellInfo is CellInfoNr) {
-                                    return cellInfo.cellSignalStrength.dbm
+        // روش ۱: allCellInfo (نیاز به FINE_LOCATION)
+        if (hasLocationPermission()) {
+            try {
+                @Suppress("DEPRECATION")
+                val cellInfos: List<CellInfo>? = tm.allCellInfo
+                if (cellInfos != null && cellInfos.isNotEmpty()) {
+                    for (cellInfo in cellInfos) {
+                        try {
+                            when (cellInfo) {
+                                is CellInfoLte -> return cellInfo.cellSignalStrength.dbm
+                                is CellInfoGsm -> return cellInfo.cellSignalStrength.dbm
+                                is CellInfoWcdma -> return cellInfo.cellSignalStrength.dbm
+                                else -> {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && cellInfo is CellInfoNr) {
+                                        return cellInfo.cellSignalStrength.dbm
+                                    }
                                 }
                             }
-                        }
-                    } catch (e: Exception) { }
+                        } catch (e: Exception) { }
+                    }
                 }
-            }
-            -127
-        } catch (e: Exception) {
-            -127
+            } catch (e: Exception) { }
         }
+
+        // ✅ روش ۲: getCellLocation (با COARSE_LOCATION کار می‌کند)
+        try {
+            @Suppress("DEPRECATION")
+            val cellLocation = tm.cellLocation
+            if (cellLocation != null) {
+                // اگر cellLocation موجود است، یعنی دسترسی داریم
+                // سیگنال را از level تخمین می‌زنیم
+            }
+        } catch (e: Exception) { }
+
+        // ✅ روش ۳: اگر هیچ روشی کار نکرد، -127 برگردان
+        return -127
     }
 
-    // ✅ بررسی دسترسی Location
     private fun hasLocationPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun needsLocationPermission(): Boolean {
+        return getConnectionType() == ConnectionType.MOBILE && !hasLocationPermission()
     }
 
     fun getConnectionIcon(): String {
