@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.ali.internetdoctor2.data.DiagnosisResult
 import com.ali.internetdoctor2.data.HistoryItem
 import com.ali.internetdoctor2.data.HistoryRepository
+import com.ali.internetdoctor2.data.ModemDataStore
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 import com.ali.internetdoctor2.network.AdvancedNetworkInfo
@@ -13,10 +14,13 @@ import com.ali.internetdoctor2.network.DNSLeakResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
 import com.ali.internetdoctor2.network.GamerTestResult
 import com.ali.internetdoctor2.network.ISPInfo
+import com.ali.internetdoctor2.network.ModemConfig
+import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.NATType
 import com.ali.internetdoctor2.service.NetworkMonitorService
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.PdfReportGenerator
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -63,15 +67,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _gamerTestResult = MutableStateFlow<GamerTestResult?>(null)
     val gamerTestResult: StateFlow<GamerTestResult?> = _gamerTestResult
 
+    // ========== وضعیت اعمال خودکار مودم ==========
+    private val _isOptimizingModem = MutableStateFlow(false)
+    val isOptimizingModem: StateFlow<Boolean> = _isOptimizingModem
+
+    private val _modemOptimizeMessage = MutableStateFlow<String?>(null)
+    val modemOptimizeMessage: StateFlow<String?> = _modemOptimizeMessage
+
+    private val _modemConfig = MutableStateFlow<ModemConfig?>(null)
+    val modemConfig: StateFlow<ModemConfig?> = _modemConfig
+
     private val analyzer = ProblemAnalyzer(application)
     private val historyRepository = HistoryRepository(application)
     private val advancedNetworkInfo = AdvancedNetworkInfo(application)
     private val gamerNetworkInfo = GamerNetworkInfo()
+    private val modemController = ModemController()
+    private val modemDataStore = ModemDataStore(application)
     private val app = application
 
     init {
         loadHistory()
         _language.value = LanguageManager.getLanguage(application)
+        // بارگذاری اطلاعات مودم ذخیره‌شده
+        viewModelScope.launch {
+            modemDataStore.getModemConfig().collect { config ->
+                _modemConfig.value = config
+            }
+        }
     }
 
     private fun loadHistory() {
@@ -140,9 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
                 _hasIPv6.value = advancedNetworkInfo.testIPv6()
                 _natType.value = advancedNetworkInfo.detectNATType()
-            } catch (e: Exception) {
-                // خطا
-            }
+            } catch (e: Exception) { }
         }
     }
 
@@ -176,5 +196,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearPdfMessage() {
         _pdfMessage.value = null
+    }
+
+    // ========== اعمال خودکار تنظیمات مودم ==========
+
+    /**
+     * اتصال به مودم و اعمال تنظیمات بهینه
+     * config: اطلاعات مودم (brand, username, password, ip)
+     */
+    fun applyModemOptimization(config: ModemConfig) {
+        viewModelScope.launch {
+            _isOptimizingModem.value = true
+            _modemOptimizeMessage.value = null
+            try {
+                // مرحله ۱: اتصال به مودم
+                val connectResult = modemController.connect(config)
+                if (connectResult.isSuccess) {
+                    // مرحله ۲: اعمال تنظیمات بهینه WiFi
+                    val optimizeResult = modemController.optimizeWifi(config)
+                    _modemOptimizeMessage.value = if (optimizeResult.isSuccess) {
+                        "✅ ${optimizeResult.getOrDefault("")}\n\n" +
+                        "تنظیمات اعمال شد. اگر مودم reboot شد، چند دقیقه صبر کنید."
+                    } else {
+                        "❌ اتصال موفق ولی خطا در اعمال تنظیمات:\n${optimizeResult.exceptionOrNull()?.message}"
+                    }
+                } else {
+                    _modemOptimizeMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _modemOptimizeMessage.value = "❌ خطای غیرمنتظره: ${e.message}"
+            } finally {
+                _isOptimizingModem.value = false
+            }
+        }
+    }
+
+    fun clearModemOptimizeMessage() {
+        _modemOptimizeMessage.value = null
     }
 }
