@@ -2,10 +2,7 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -232,7 +231,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val infinite = rememberInfiniteTransition(label = "load")
-                    val rotate by infinite.animateFloat(
+                    val rotateAngle by infinite.animateFloat(
                         initialValue = 0f, targetValue = 360f,
                         animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing)),
                         label = "r"
@@ -240,7 +239,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     Box(
                         modifier = Modifier.size(80.dp).clip(CircleShape)
                             .background(AppGradients.BlueGradient)
-                            .rotate(rotate),
+                            .rotate(rotateAngle),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.BugReport, null, tint = Color.White, modifier = Modifier.size(40.dp))
