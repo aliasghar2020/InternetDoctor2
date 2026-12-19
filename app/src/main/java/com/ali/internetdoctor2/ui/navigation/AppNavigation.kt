@@ -18,92 +18,67 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main") {
-        composable(
-            "main",
-            enterTransition = { fadeIn() },
-            exitTransition = { fadeOut() }
-        ) {
+        composable("main", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             MainScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "result",
+        composable("result",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             ResultScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "history",
+        composable("history",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             HistoryScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "chart",
-            enterTransition = { fadeIn() },
-            exitTransition = { fadeOut() }
-        ) {
+        composable("chart", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             ChartScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "server_map",
+        composable("server_map",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             ServerMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "modem_list",
+        composable("modem_list",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             ModemListScreen(navController = navController)
         }
         composable("modem_panel/{url}") { backStackEntry ->
             val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
-            val decodedUrl = if (encodedUrl.isNotEmpty()) {
-                Uri.decode(encodedUrl)
-            } else {
-                "http://192.168.1.1"
-            }
+            val decodedUrl = if (encodedUrl.isNotEmpty()) Uri.decode(encodedUrl) else "http://192.168.1.1"
             ModemWebViewScreen(gatewayUrl = decodedUrl, navController = navController)
         }
-        composable(
-            "guide",
+        composable("guide",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             GuideScreen(navController = navController)
         }
-        composable(
-            "advanced",
+        composable("advanced",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
-        composable(
-            "gamer",
+        composable("gamer",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             GamerScreen(navController = navController)
         }
-        composable(
-            "modem_optimizer",
+        composable("modem_optimizer",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             ModemOptimizerScreen(navController = navController)
         }
-        // ✅ مسیر جدید: کنترل دستگاه‌ها
-        composable(
-            "device_control",
+        composable("device_control",
             enterTransition = { slideInHorizontally { it } },
-            exitTransition = { slideOutHorizontally { -it } }
-        ) {
+            exitTransition = { slideOutHorizontally { -it } }) {
             DeviceControlScreen(viewModel = viewModel, navController = navController)
+        }
+        // ✅ مسیر جدید: تنظیمات
+        composable("settings",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
+            SettingsScreen(navController = navController)
         }
     }
 }
