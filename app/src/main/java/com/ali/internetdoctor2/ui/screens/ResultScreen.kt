@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.data.ConnectionType
+import com.ali.internetdoctor2.network.NetworkInfoProvider
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.PdfReportGenerator
 import com.ali.internetdoctor2.viewmodel.MainViewModel
@@ -41,6 +44,16 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val pdfMessage by viewModel.pdfMessage.collectAsState()
     val language by viewModel.language.collectAsState()
     val context = LocalContext.current
+
+    // ✅ تشخیص نوع اتصال برای نمایش آیکون
+    val networkInfoProvider = remember { NetworkInfoProvider(context) }
+    val connectionType = networkInfoProvider.getConnectionType()
+    val connectionIcon = when (connectionType) {
+        ConnectionType.WIFI -> "📶"
+        ConnectionType.MOBILE -> "📱"
+        ConnectionType.ETHERNET -> "🔌"
+        ConnectionType.UNKNOWN -> "❓"
+    }
 
     LaunchedEffect(pdfMessage) {
         pdfMessage?.let {
@@ -72,7 +85,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
             val quality = diagnosis.quality
             val gradient = if (diagnosis.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
             val statusIcon = if (diagnosis.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning
-            val statusText = if (diagnosis.isHealthy) "شبکه سالم" else "مشکل شناسایی شد"
+            val statusText = if (diagnosis.isHealthy) "شبکه سالم $connectionIcon" else "مشکل شناسایی شد $connectionIcon"
 
             Column(
                 modifier = Modifier
@@ -162,7 +175,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                                 icon = Icons.Default.NetworkWifi,
                                 value = "${q.signalStrengthDbm}",
                                 unit = "dBm",
-                                label = "سیگنال",
+                                label = if (connectionType == ConnectionType.MOBILE) "سیگنال موبایل" else "سیگنال",
                                 gradient = AppGradients.TealGradient,
                                 modifier = Modifier.weight(1f)
                             )
