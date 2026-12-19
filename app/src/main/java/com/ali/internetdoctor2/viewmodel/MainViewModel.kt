@@ -20,14 +20,14 @@ import com.ali.internetdoctor2.network.ISPInfo
 import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.NATType
+import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.NetworkMonitorService
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.PdfReportGenerator
-import kotlinx.coroutines.Dispatchers
+import com.ali.internetdoctor2.utils.ThemeManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,7 +71,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _gamerTestResult = MutableStateFlow<GamerTestResult?>(null)
     val gamerTestResult: StateFlow<GamerTestResult?> = _gamerTestResult
 
-    // ========== وضعیت اعمال خودکار مودم ==========
     private val _isOptimizingModem = MutableStateFlow(false)
     val isOptimizingModem: StateFlow<Boolean> = _isOptimizingModem
 
@@ -81,7 +80,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _modemConfig = MutableStateFlow<ModemConfig?>(null)
     val modemConfig: StateFlow<ModemConfig?> = _modemConfig
 
-    // ========== وضعیت کنترل دستگاه‌ها ==========
     private val _deviceList = MutableStateFlow<List<ConnectedDevice>>(emptyList())
     val deviceList: StateFlow<List<ConnectedDevice>> = _deviceList
 
@@ -96,6 +94,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _controlMessage = MutableStateFlow<String?>(null)
     val controlMessage: StateFlow<String?> = _controlMessage
+
+    // ✅ وضعیت تست خودکار
+    private val _isAutoTestEnabled = MutableStateFlow(false)
+    val isAutoTestEnabled: StateFlow<Boolean> = _isAutoTestEnabled
+
+    private val _autoTestInterval = MutableStateFlow(30)
+    val autoTestInterval: StateFlow<Int> = _autoTestInterval
+
+    // ✅ وضعیت تم
+    private val _themeMode = MutableStateFlow(ThemeManager.ThemeMode.SYSTEM)
+    val themeMode: StateFlow<ThemeManager.ThemeMode> = _themeMode
 
     private val analyzer = ProblemAnalyzer(application)
     private val historyRepository = HistoryRepository(application)
@@ -113,6 +122,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _modemConfig.value = config
             }
         }
+        // ✅ بارگذاری وضعیت تست خودکار و تم
+        _isAutoTestEnabled.value = AutoTestManager.isAutoTestEnabled(application)
+        _autoTestInterval.value = AutoTestManager.getIntervalMinutes(application)
+        _themeMode.value = ThemeManager.loadTheme(application)
     }
 
     private fun loadHistory() {
@@ -217,8 +230,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _pdfMessage.value = null
     }
 
-    // ========== اعمال خودکار تنظیمات مودم ==========
-
     fun applyModemOptimization(config: ModemConfig) {
         viewModelScope.launch {
             _isOptimizingModem.value = true
@@ -247,8 +258,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _modemOptimizeMessage.value = null
     }
 
-    // ========== کنترل دستگاه‌ها (قطع/وصل اینترنت بقیه) ==========
-
     fun setModemConfig(brand: String, username: String, password: String, ip: String) {
         val config = ModemConfig(brand, username, password, ip)
         _modemConfig.value = config
@@ -257,13 +266,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * خواندن IP گوشی کاربر از وای‌فای
-     */
     private fun getMyWifiIp(): String {
         return try {
-            val wifiManager = app.applicationContext
-                .getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val wifiManager = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             val ipInt = wifiManager.connectionInfo.ipAddress
             if (ipInt == 0) "" else
                 "${ipInt and 0xFF}.${(ipInt shr 8) and 0xFF}." +
@@ -273,25 +278,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * اسکن دستگاه‌های متصل + شناسایی MAC گوشی کاربر
-     */
     fun scanDevices() {
         val config = _modemConfig.value ?: return
         viewModelScope.launch {
             _isScanning.value = true
             _controlMessage.value = null
             try {
-                // مرحله ۱: اتصال به مودم
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
                     _isScanning.value = false
-                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}\n\n" +
-                        "بررسی کنید:\n• به وای‌فای مودم متصل هستید؟\n• VPN خاموش است؟\n• رمز مودم درست است؟"
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
                     return@launch
                 }
-
-                // مرحله ۲: گرفتن لیست دستگاه‌ها
                 val devicesResult = modemController.getConnectedDevices(config)
                 if (!devicesResult.isSuccess) {
                     _isScanning.value = false
@@ -301,23 +299,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val devices = devicesResult.getOrDefault(emptyList())
                 _deviceList.value = devices
 
-                // مرحله ۳: پیدا کردن MAC گوشی کاربر با مقایسه IP
                 val myIp = getMyWifiIp()
                 var foundMac = ""
-
                 if (myIp.isNotEmpty()) {
-                    // تطبیق IP (بدون حساسیت به فاصله)
                     val myDevice = devices.firstOrNull { d ->
                         d.ipAddress.trim() == myIp.trim()
                     }
                     foundMac = myDevice?.macAddress ?: ""
                 }
-
-                // اگر IP مطابقت نکرد، از WifiInfo.macAddress تلاش کن
                 if (foundMac.isEmpty()) {
                     try {
-                        val wifiManager = app.applicationContext
-                            .getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        val wifiManager = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
                         @Suppress("DEPRECATION")
                         val mac = wifiManager.connectionInfo.macAddress
                         if (mac != null && mac != "02:00:00:00:00:00") {
@@ -330,9 +322,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _myMacAddress.value = foundMac
                     _controlMessage.value = "✅ ${devices.size} دستگاه یافت شد. MAC گوشی شما: $foundMac"
                 } else {
-                    _controlMessage.value = "⚠️ ${devices.size} دستگاه یافت شد ولی MAC گوشی شما شناسایی نشد.\n" +
-                        "IP گوشی: ${if (myIp.isEmpty()) "نامشخص" else myIp}\n" +
-                        "لطفاً مطمئن شوید به همان وای‌فای مودم متصل هستید."
+                    _controlMessage.value = "⚠️ ${devices.size} دستگاه یافت شد ولی MAC گوشی شما شناسایی نشد."
                 }
             } catch (e: Exception) {
                 _controlMessage.value = "❌ خطا: ${e.message}"
@@ -342,23 +332,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * قطع اینترنت همه به جز گوشی کاربر
-     */
     fun blockAllOtherDevices() {
         val config = _modemConfig.value ?: return
         val myMac = _myMacAddress.value
         if (myMac.isEmpty()) {
-            _controlMessage.value = "❌ ابتدا MAC گوشی خود را شناسایی کنید (دکمه اسکن)"
+            _controlMessage.value = "❌ ابتدا MAC گوشی خود را شناسایی کنید"
             return
         }
         viewModelScope.launch {
             _isScanning.value = true
             try {
-                // اتصال مجدد (session ممکن است منقضی شده باشد)
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
-                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق"
                     return@launch
                 }
                 val result = modemController.enableMacFiltering(config, myMac)
@@ -376,9 +362,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * بازگردانی اینترنت همه دستگاه‌ها
-     */
     fun restoreAllDevices() {
         val config = _modemConfig.value ?: return
         viewModelScope.launch {
@@ -386,7 +369,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
-                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق"
                     return@launch
                 }
                 val result = modemController.disableMacFiltering(config)
@@ -406,5 +389,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearControlMessage() {
         _controlMessage.value = null
+    }
+
+    // ✅ توابع جدید برای تست خودکار و تم
+    fun toggleAutoTest(enabled: Boolean, intervalMinutes: Int = 30) {
+        if (enabled) {
+            AutoTestManager.enableAutoTest(app, intervalMinutes)
+        } else {
+            AutoTestManager.disableAutoTest(app)
+        }
+        _isAutoTestEnabled.value = enabled
+        _autoTestInterval.value = intervalMinutes
+    }
+
+    fun setTheme(theme: ThemeManager.ThemeMode) {
+        ThemeManager.setTheme(app, theme)
+        _themeMode.value = theme
     }
 }
