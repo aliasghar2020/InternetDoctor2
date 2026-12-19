@@ -17,9 +17,6 @@ object ThemeManager {
     private val _currentTheme = MutableStateFlow(ThemeMode.SYSTEM)
     val currentTheme: StateFlow<ThemeMode> = _currentTheme
 
-    /**
-     * بارگذاری تم ذخیره‌شده
-     */
     fun loadTheme(context: Context): ThemeMode {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val themeName = prefs.getString(KEY_THEME, ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
@@ -33,9 +30,6 @@ object ThemeManager {
         return theme
     }
 
-    /**
-     * ذخیره و اعمال تم
-     */
     fun setTheme(context: Context, theme: ThemeMode) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEME, theme.name).apply()
@@ -43,9 +37,6 @@ object ThemeManager {
         applyTheme(theme)
     }
 
-    /**
-     * اعمال تم به کل برنامه
-     */
     private fun applyTheme(theme: ThemeMode) {
         val nightMode = when (theme) {
             ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
@@ -55,9 +46,6 @@ object ThemeManager {
         AppCompatDelegate.setDefaultNightMode(nightMode)
     }
 
-    /**
-     * گرفتن نام نمایشی تم
-     */
     fun getThemeDisplayName(theme: ThemeMode): String {
         return when (theme) {
             ThemeMode.LIGHT -> "روشن ☀️"
