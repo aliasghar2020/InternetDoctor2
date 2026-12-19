@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SignalWifiConnected
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -130,7 +130,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
-                                icon = Icons.Default.SignalWifiConnected,
+                                icon = Icons.Default.Wifi,
                                 backgroundColor = AppColors.Teal,
                                 iconColor = AppColors.Teal,
                                 size = 40.dp
