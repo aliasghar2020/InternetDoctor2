@@ -107,7 +107,12 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // ========== کارت وضعیت اصلی ==========
-                AnimatedCard(index = 0) {
+                AnimatedCard(index = 0) // ========== ✅ کارت هشدار VPN ==========
+VpnWarningCard(
+    modifier = Modifier.fillMaxWidth(),
+    customMessage = "VPN نتایج تست سرعت را خراب می‌کند. برای نتیجه دقیق، VPN را خاموش کنید."
+)
+                {
                     GradientCard(gradient = gradient, modifier = Modifier.fillMaxWidth(), elevation = 12.dp) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
