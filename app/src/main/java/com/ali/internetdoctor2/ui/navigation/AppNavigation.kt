@@ -74,11 +74,22 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             exitTransition = { slideOutHorizontally { -it } }) {
             DeviceControlScreen(viewModel = viewModel, navController = navController)
         }
-        // ✅ مسیر جدید: تنظیمات
         composable("settings",
             enterTransition = { slideInHorizontally { it } },
             exitTransition = { slideOutHorizontally { -it } }) {
             SettingsScreen(navController = navController)
+        }
+        // ✅ مسیر جدید: مقایسه ISP
+        composable("isp_comparison",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
+            IspComparisonScreen(viewModel = viewModel, navController = navController)
+        }
+        // ✅ مسیر جدید: نقشه کیفیت
+        composable("quality_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
+            QualityMapScreen(viewModel = viewModel, navController = navController)
         }
     }
 }
