@@ -20,12 +20,10 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,13 +40,8 @@ fun ModemWebViewScreen(
     val context = LocalContext.current
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isVpnActive by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        isVpnActive = isVpnConnected(context)
-    }
 
     LaunchedEffect(reloadTrigger) {
         isLoading = true
@@ -61,15 +54,12 @@ fun ModemWebViewScreen(
         Runnable {
             if (isLoading) {
                 isLoading = false
-                errorMessage = if (isVpnActive) {
-                    "⚠️ VPN فعال است و مانع اتصال به مودم می‌شود.\n\n✅ راه‌حل: VPN را خاموش کنید و دوباره تلاش کنید."
-                } else {
-                    "❌ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
+                errorMessage = "❌ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
                     "دلایل احتمالی:\n" +
                     "• به وای‌فای مودم متصل نیستید\n" +
                     "• IP مودم اشتباه است\n" +
+                    "• VPN روشن است\n" +
                     "• مودم خاموش یا ریست شده"
-                }
             }
         }
     }
@@ -129,33 +119,14 @@ fun ModemWebViewScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            if (isVpnActive && errorMessage == null) {
-                Card(
+            // ========== ✅ استفاده از کارت مشترک VPN ==========
+            if (errorMessage == null) {
+                VpnWarningCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = Color(0xFF856404)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "⚠️ VPN فعال است! برای دسترسی به مودم، VPN را خاموش کنید.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF856404),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                    customMessage = "برای دسترسی به مودم، VPN باید خاموش باشد."
+                )
             }
 
             AndroidView(
@@ -190,25 +161,21 @@ fun ModemWebViewScreen(
                             ) {
                                 if (request?.isForMainFrame == true) {
                                     isLoading = false
-                                    errorMessage = if (isVpnActive) {
-                                        "⚠️ VPN مانع اتصال به مودم است.\n\n✅ VPN را خاموش کنید و دکمه بارگذاری مجدد را بزنید."
-                                    } else {
-                                        "❌ خطا در اتصال به مودم:\n${error?.description}\n\n" +
+                                    errorMessage = "❌ خطا در اتصال به مودم:\n${error?.description}\n\n" +
                                         "بررسی کنید:\n" +
                                         "• به وای‌فای مودم متصل هستید؟\n" +
-                                        "• IP مودم درست است؟"
-                                    }
+                                        "• IP مودم درست است؟\n" +
+                                        "• VPN خاموش است؟"
                                 }
                             }
 
-                            // ✅ حل مشکل Authorization Failed - استفاده از proceed به جای useCredentials
+                            // ✅ حل مشکل Authorization Failed
                             override fun onReceivedHttpAuthRequest(
                                 view: WebView?,
                                 handler: HttpAuthHandler?,
                                 host: String?,
                                 realm: String?
                             ) {
-                                // proceed در همه نسخه‌های API کار می‌کند
                                 handler?.proceed("admin", "admin")
                             }
 
@@ -286,21 +253,5 @@ fun ModemWebViewScreen(
                 }
             }
         }
-    }
-}
-
-private fun isVpnConnected(context: Context): Boolean {
-    return try {
-        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val networks = connectivityManager.allNetworks
-        for (network in networks) {
-            val capabilities = connectivityManager.getNetworkCapabilities(network)
-            if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
-                return true
-            }
-        }
-        false
-    } catch (e: Exception) {
-        false
     }
 }
