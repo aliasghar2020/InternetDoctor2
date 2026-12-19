@@ -76,14 +76,14 @@ class ModemController {
         }
     }
 
-    // ✅ مخصوص D-Link DSL-2730U - چند endpoint را امتحان می‌کند
+    // ✅ مخصوص D-Link DSL-2730U - با Pair به جای Triple
     private fun connectDLink2730(config: ModemConfig): Result<String> {
         val endpoints = listOf(
-            Triple("session.cgi", "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}"),
-            Triple("login.cgi", "username=${config.username}&password=${config.password}"),
-            Triple("goform/login", "login=${config.username}&password=${config.password}"),
-            Triple("html/login.html", "username=${config.username}&password=${config.password}"),
-            Triple("pages/login.html", "user=${config.username}&pass=${config.password}")
+            Pair("session.cgi", "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}"),
+            Pair("login.cgi", "username=${config.username}&password=${config.password}"),
+            Pair("goform/login", "login=${config.username}&password=${config.password}"),
+            Pair("html/login.html", "username=${config.username}&password=${config.password}"),
+            Pair("pages/login.html", "user=${config.username}&pass=${config.password}")
         )
 
         for ((endpoint, data) in endpoints) {
@@ -347,11 +347,11 @@ class ModemController {
         } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
-    // ========== D-Link (DSL-2730U) ==========
+    // ========== D-Link ==========
     private fun optimizeDLinkWifi(config: ModemConfig): Result<String> {
         val endpoints = listOf(
-            "goform/formWlanSetup" to "wl_channel=36&wl_bw=80&wl_mode=ac",
-            "goform/setWlan" to "channel=36&bw=80&mode=ac"
+            Pair("goform/formWlanSetup", "wl_channel=36&wl_bw=80&wl_mode=ac"),
+            Pair("goform/setWlan", "channel=36&bw=80&mode=ac")
         )
         for ((endpoint, data) in endpoints) {
             try {
@@ -404,8 +404,8 @@ class ModemController {
 
     private fun enableDLinkMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
         val endpoints = listOf(
-            "goform/formMacFilter" to "mac_filter_mode=allow&mac_list=$allowedMac&mac_filter_enabled=1",
-            "goform/setMacFilter" to "mode=whitelist&mac=$allowedMac&enable=1"
+            Pair("goform/formMacFilter", "mac_filter_mode=allow&mac_list=$allowedMac&mac_filter_enabled=1"),
+            Pair("goform/setMacFilter", "mode=whitelist&mac=$allowedMac&enable=1")
         )
         for ((endpoint, data) in endpoints) {
             try {
@@ -428,8 +428,8 @@ class ModemController {
 
     private fun disableDLinkMacFiltering(config: ModemConfig): Result<String> {
         val endpoints = listOf(
-            "goform/formMacFilter" to "mac_filter_enabled=0",
-            "goform/setMacFilter" to "enable=0"
+            Pair("goform/formMacFilter", "mac_filter_enabled=0"),
+            Pair("goform/setMacFilter", "enable=0")
         )
         for ((endpoint, data) in endpoints) {
             try {
