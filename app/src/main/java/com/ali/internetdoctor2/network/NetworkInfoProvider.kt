@@ -3,9 +3,15 @@ package com.ali.internetdoctor2.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.wifi.WifiManager
 import android.os.Build
+import android.telephony.CellInfoGsm
+import android.telephony.CellInfoLte
+import android.telephony.CellInfoNr
+import android.telephony.CellInfoWcdma
 import android.telephony.TelephonyManager
+import android.telephony.CellSignalStrength
+import android.telephony.CellInfo
+import android.net.wifi.WifiManager
 import com.ali.internetdoctor2.data.ConnectionType
 
 data class MobileNetworkInfo(
@@ -43,7 +49,6 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // ✅ جدید: تشخیص نوع اتصال به صورت متنی
     fun getConnectionTypeName(): String {
         return when (getConnectionType()) {
             ConnectionType.WIFI -> "WiFi"
@@ -53,25 +58,18 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // ✅ جدید: اطلاعات شبکه موبایل
     fun getMobileNetworkInfo(): MobileNetworkInfo? {
         if (getConnectionType() != ConnectionType.MOBILE) return null
 
         return try {
             val telephonyManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
 
-            // نام اپراتور
             val operatorName = telephonyManager.networkOperatorName.ifEmpty {
                 telephonyManager.simOperatorName.ifEmpty { "نامشخص" }
             }
 
-            // نوع شبکه
             val networkType = getNetworkTypeName(telephonyManager)
-
-            // قدرت سیگنال
             val signalDbm = getMobileSignalStrength(telephonyManager)
-
-            // roaming
             val isRoaming = telephonyManager.isNetworkRoaming
 
             MobileNetworkInfo(
@@ -85,7 +83,6 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // تبدیل کد نوع شبکه به نام خوانا
     private fun getNetworkTypeName(tm: TelephonyManager): String {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -124,33 +121,30 @@ class NetworkInfoProvider(private val context: Context) {
         }
     }
 
-    // دریافت قدرت سیگنال موبایل
+    // ✅ اصلاح‌شده: استفاده از getAllCellInfo به جای getSignalStrength
     private fun getMobileSignalStrength(tm: TelephonyManager): Int {
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val network = cm.activeNetwork ?: return -127
-                val signalStrength = cm.getSignalStrength(network)
-                if (signalStrength != null) {
-                    val level = signalStrength.level
-                    // تبدیل level (0-4) به dBm تقریبی
-                    when (level) {
-                        4 -> -70  // عالی
-                        3 -> -90  // خوب
-                        2 -> -105 // متوسط
-                        1 -> -115 // ضعیف
-                        else -> -127 // خیلی ضعیف
+            @Suppress("DEPRECATION")
+            val cellInfos = tm.allCellInfo
+            if (cellInfos != null && cellInfos.isNotEmpty()) {
+                for (cellInfo in cellInfos) {
+                    if (cellInfo is CellInfoLte) {
+                        return cellInfo.cellSignalStrength.dbm
+                    } else if (cellInfo is CellInfoGsm) {
+                        return cellInfo.cellSignalStrength.dbm
+                    } else if (cellInfo is CellInfoWcdma) {
+                        return cellInfo.cellSignalStrength.dbm
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && cellInfo is CellInfoNr) {
+                        return cellInfo.cellSignalStrength.dbm
                     }
-                } else -127
-            } else {
-                -127
+                }
             }
+            -127
         } catch (e: Exception) {
             -127
         }
     }
 
-    // ✅ جدید: تشخیص آیکون مناسب برای نوع اتصال
     fun getConnectionIcon(): String {
         return when (getConnectionType()) {
             ConnectionType.WIFI -> "📶"
