@@ -50,6 +50,7 @@ fun ModemListScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // هدر گرادیانی
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.BlueGradient,
@@ -70,11 +71,13 @@ fun ModemListScreen(navController: NavController) {
                 }
             }
 
+            // لیست مودم‌ها (Tenda اضافه شد)
             val modems = listOf(
                 "192.168.1.1" to "مودم پیش‌فرض (TP-Link/D-Link)",
-                "192.168.0.1" to "مودم D-Link/Netgear",
+                "192.168.0.1" to "مودم Tenda/D-Link/Netgear",
                 "192.168.100.1" to "مودم Huawei/ZTE",
-                "10.0.0.1" to "مودم Zyxel/ASUS"
+                "10.0.0.1" to "مودم Zyxel/ASUS",
+                "tendawifi.com" to "مودم Tenda (دامنه)"
             )
 
             modems.forEachIndexed { index, (ip, name) ->
@@ -126,7 +129,8 @@ fun ModemListScreen(navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 5) {
+            // نکته مهم
+            AnimatedCard(index = 6) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
