@@ -16,9 +16,9 @@ import com.ali.internetdoctor2.data.HistoryRepository
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 
 class SpeedTestWorker(
-    context: Context,
-    params: WorkerParameters
-) : CoroutineWorker(context, params) {
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
         const val WORK_NAME = "speed_test_worker"
@@ -31,10 +31,8 @@ class SpeedTestWorker(
             val analyzer = ProblemAnalyzer(applicationContext)
             val historyRepo = HistoryRepository(applicationContext)
 
-            // اجرای تست
             val result = analyzer.analyzeNetwork()
 
-            // ذخیره در تاریخچه
             result.quality?.let { q ->
                 historyRepo.addItem(
                     HistoryItem(
@@ -51,7 +49,6 @@ class SpeedTestWorker(
                 )
             }
 
-            // ارسال نوتیفیکیشن
             showNotification(result)
 
             Result.success()
@@ -63,7 +60,6 @@ class SpeedTestWorker(
     private fun showNotification(result: com.ali.internetdoctor2.data.DiagnosisResult) {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // ایجاد کانال
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -77,7 +73,6 @@ class SpeedTestWorker(
             nm.createNotificationChannel(channel)
         }
 
-        // محتوای نوتیفیکیشن
         val quality = result.quality
         val title = if (result.isHealthy) "✅ اینترنت سالم است" else "⚠️ مشکل اینترنت شناسایی شد"
         val text = buildString {
@@ -95,7 +90,6 @@ class SpeedTestWorker(
             }
         }
 
-        // Intent برای باز کردن برنامه
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
@@ -104,7 +98,6 @@ class SpeedTestWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // ساخت نوتیفیکیشن
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(title)
