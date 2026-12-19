@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import com.ali.internetdoctor2.data.LocationTestRepository
 import com.ali.internetdoctor2.data.LocationTestResult
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,6 +42,9 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
     val locationTestRepo = remember { LocationTestRepository(context) }
     val locationTests by locationTestRepo.locationTestsFlow.collectAsState(initial = emptyList())
+    
+    // ✅ اضافه کردن coroutine scope
+    val scope = rememberCoroutineScope()
 
     var hasLocationPermission by remember { mutableStateOf(false) }
     var currentLocation by remember { mutableStateOf<Location?>(null) }
@@ -69,7 +74,8 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 actions = {
                     if (locationTests.isNotEmpty()) {
                         IconButton(onClick = {
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            // ✅ استفاده از scope.launch به جای CoroutineScope
+                            scope.launch {
                                 locationTestRepo.clearTests()
                             }
                         }) {
@@ -88,6 +94,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.SuccessGradient,
@@ -108,6 +115,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // وضعیت دسترسی Location
             if (!hasLocationPermission) {
                 AnimatedCard(index = 1) {
                     Card(
@@ -134,8 +142,9 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // آمار کلی
             if (locationTests.isNotEmpty()) {
-                AnimatedCard(index = 1) {
+                AnimatedCard(index = 2) {
                     GradientCard(
                         gradient = AppGradients.BlueGradient,
                         modifier = Modifier.fillMaxWidth()
@@ -159,8 +168,9 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // لیست تست‌ها
             if (locationTests.isEmpty()) {
-                AnimatedCard(index = 2) {
+                AnimatedCard(index = 3) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
@@ -197,7 +207,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             } else {
                 locationTests.reversed().forEachIndexed { index, test ->
-                    AnimatedCard(index = index + 2) {
+                    AnimatedCard(index = index + 4) {
                         LocationTestCard(test = test)
                     }
                 }
@@ -209,7 +219,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
 }
 
 @Composable
-fun MapStat(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+fun MapStat(label: String, value: String, icon: ImageVector) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
