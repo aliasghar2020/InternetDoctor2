@@ -82,13 +82,11 @@ fun GamerScreen(navController: NavController) {
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // ========== ✅ کارت هشدار VPN ==========
                         VpnWarningCard(
                             modifier = Modifier.fillMaxWidth(),
                             customMessage = "VPN پینگ بازی‌ها را به شدت افزایش می‌دهد."
                         )
 
-                        // کارت امتیاز گیمینگ
                         AnimatedCard(index = 0) {
                             GradientCard(
                                 gradient = AppGradients.PurpleGradient,
@@ -99,23 +97,70 @@ fun GamerScreen(navController: NavController) {
                             }
                         }
 
-                        // کارت پینگ بازی‌ها
                         AnimatedCard(index = 1) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = AppShapes.CardShape,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        "📊 آمار کلی",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                    ) {
+                                        StatItem("پینگ میانگین", "${result.gameResults.filter { it.ping < 999 }.map { it.ping }.average().toInt()}ms", AppColors.Primary)
+                                        StatItem("Jitter", "${result.averageJitter}ms", AppColors.Warning)
+                                        StatItem("Packet Loss", "${String.format("%.1f", result.averagePacketLoss)}%", AppColors.Error)
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedCard(index = 2) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                GradientCard(
+                                    gradient = AppGradients.SuccessGradient,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("✅ بهترین سرور", color = Color.White, fontSize = 12.sp)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(result.bestServer, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                GradientCard(
+                                    gradient = AppGradients.ErrorGradient,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("❌ بدترین سرور", color = Color.White, fontSize = 12.sp)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(result.worstServer, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
+
+                        AnimatedCard(index = 3) {
                             GameResultsCard(result.gameResults)
                         }
 
-                        // کارت بهترین DNS
-                        AnimatedCard(index = 2) {
+                        AnimatedCard(index = 4) {
                             BestDnsCard(result.bestDns, result.bestDnsPing)
                         }
 
-                        // کارت NAT Type
-                        AnimatedCard(index = 3) {
+                        AnimatedCard(index = 5) {
                             NatTypeCard(result.natType)
                         }
 
-                        // کارت پیشنهادات
-                        AnimatedCard(index = 4) {
+                        AnimatedCard(index = 6) {
                             RecommendationsCard(result.recommendations)
                         }
                     }
@@ -171,6 +216,23 @@ fun GamingScoreContent(score: Int) {
 }
 
 @Composable
+fun StatItem(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            color = color,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
 fun GameResultsCard(results: List<GamePingResult>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -195,42 +257,57 @@ fun GameResultsCard(results: List<GamePingResult>) {
             Spacer(Modifier.height(16.dp))
 
             results.forEachIndexed { index, result ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(result.gameName, style = MaterialTheme.typography.bodyLarge)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${result.ping}ms",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = when (result.status) {
-                                "excellent" -> AppColors.Success
-                                "good" -> AppColors.Primary
-                                "fair" -> AppColors.Warning
-                                else -> AppColors.Error
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                result.gameName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "${result.serverName} • ${result.serverRegion}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "${result.ping}ms",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = when (result.status) {
+                                    "excellent" -> AppColors.Success
+                                    "good" -> AppColors.Primary
+                                    "fair" -> AppColors.Warning
+                                    else -> AppColors.Error
+                                }
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "J:${result.jitter}ms",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "L:${String.format("%.0f", result.packetLoss)}%",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            when (result.status) {
-                                "excellent" -> "✅"
-                                "good" -> "👍"
-                                "fair" -> "⚠️"
-                                else -> "❌"
-                            },
-                            fontSize = 18.sp
+                        }
+                    }
+                    if (index < results.size - 1) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                         )
                     }
-                }
-                if (index < results.size - 1) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                    )
                 }
             }
         }
