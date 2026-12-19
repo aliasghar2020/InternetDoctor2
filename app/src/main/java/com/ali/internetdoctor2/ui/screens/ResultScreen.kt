@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.NetworkWifi
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SignalCellularAlt
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.PdfReportGenerator
 import com.ali.internetdoctor2.viewmodel.MainViewModel
@@ -40,8 +43,20 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val pdfFile by viewModel.pdfFile.collectAsState()
     val pdfMessage by viewModel.pdfMessage.collectAsState()
     val language by viewModel.language.collectAsState()
+    val modemConfig by viewModel.modemConfig.collectAsState()
+    val isOptimizing by viewModel.isOptimizingModem.collectAsState()
+    val optimizeMessage by viewModel.modemOptimizeMessage.collectAsState()
     val context = LocalContext.current
 
+    // ========== وضعیت دیالوگ‌ها ==========
+    var showOptimizeDialog by remember { mutableStateOf(false) }
+    var showManualLoginDialog by remember { mutableStateOf(false) }
+    var dialogBrand by remember { mutableStateOf("") }
+    var dialogUsername by remember { mutableStateOf("admin") }
+    var dialogPassword by remember { mutableStateOf("") }
+    var dialogIp by remember { mutableStateOf("192.168.1.1") }
+
+    // ========== Toast برای پیام PDF ==========
     LaunchedEffect(pdfMessage) {
         pdfMessage?.let {
             Toast.makeText(context, it, Toast.LENGTH_LONG).show()
@@ -49,10 +64,19 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
         }
     }
 
+    // ========== اشتراک‌گذاری خودکار PDF ==========
     LaunchedEffect(pdfFile) {
         pdfFile?.let { file ->
             PdfReportGenerator.sharePdf(context, file)
             viewModel.clearPdfFile()
+        }
+    }
+
+    // ========== Toast برای نتیجه اعمال مودم ==========
+    LaunchedEffect(optimizeMessage) {
+        optimizeMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            viewModel.clearModemOptimizeMessage()
         }
     }
 
@@ -212,7 +236,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ========== پیشنهاد بهینه‌سازی ==========
+                // ========== پیشنهاد بهینه‌سازی + دکمه اعمال خودکار ==========
                 diagnosis.suggestedSettings?.let { s ->
                     AnimatedCard(index = 5) {
                         GradientCard(gradient = AppGradients.WarningGradient, modifier = Modifier.fillMaxWidth()) {
@@ -236,6 +260,37 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                             SuggestionRow("عرض باند", s.channelWidth)
                             SuggestionRow("حالت MIMO", s.mimoMode)
                             SuggestionRow("حالت بی‌سیم", s.wirelessMode)
+
+                            Spacer(Modifier.height(16.dp))
+
+                            // ✅ دکمه اعمال خودکار تنظیمات
+                            Button(
+                                onClick = {
+                                    // اگر اطلاعات مودم ذخیره شده، مستقیم اعمال کن
+                                    // اگر نه، دیالوگ ورود اطلاعات باز کن
+                                    if (modemConfig != null) {
+                                        showOptimizeDialog = true
+                                    } else {
+                                        showManualLoginDialog = true
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = AppShapes.ButtonShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = AppColors.Warning
+                                )
+                            ) {
+                                Icon(Icons.Default.AutoFixHigh, null, tint = AppColors.Warning)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "اعمال خودکار این تنظیمات روی مودم",
+                                    color = AppColors.Warning,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -329,8 +384,8 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                                 contentColor = AppColors.Primary
                             ),
                             border = BorderStroke(2.dp, AppColors.Primary)
-                        ) { 
-                            Text("بازگشت", color = AppColors.Primary, fontWeight = FontWeight.Bold) 
+                        ) {
+                            Text("بازگشت", color = AppColors.Primary, fontWeight = FontWeight.Bold)
                         }
                         Button(
                             onClick = { navController.navigate("modem_list") },
@@ -342,8 +397,8 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                                 containerColor = AppColors.Primary,
                                 contentColor = Color.White
                             )
-                        ) { 
-                            Text("پنل مودم", color = Color.White, fontWeight = FontWeight.Bold) 
+                        ) {
+                            Text("پنل مودم", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -356,6 +411,194 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
         ) {
             CircularProgressIndicator()
         }
+    }
+
+    // ========== دیالوگ تأیید اعمال خودکار ==========
+    if (showOptimizeDialog) {
+        AlertDialog(
+            onDismissRequest = { showOptimizeDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Router,
+                    null,
+                    tint = AppColors.Warning,
+                    modifier = Modifier.size(40.dp)
+                )
+            },
+            title = {
+                Text(
+                    "اعمال خودکار تنظیمات مودم",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    Text("برنامه می‌خواهد تنظیمات زیر را روی مودم اعمال کند:")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "• برند: ${modemConfig?.brand ?: "نامشخص"}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• IP مودم: ${modemConfig?.ipAddress ?: "192.168.1.1"}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• کانال: 36 | عرض باند: 80MHz | حالت: AC",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "⚠️ نکات مهم:",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "• باید به وای‌فای مودم متصل باشید",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• VPN باید خاموش باشد",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• ممکن است مودم reboot شود",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        modemConfig?.let { config ->
+                            viewModel.applyModemOptimization(config)
+                        }
+                        showOptimizeDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.Warning,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("بله، اعمال کن", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showOptimizeDialog = false }) {
+                    Text("انصراف")
+                }
+            }
+        )
+    }
+
+    // ========== دیالوگ ورود اطلاعات مودم (اگر ذخیره نشده) ==========
+    if (showManualLoginDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualLoginDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Router,
+                    null,
+                    tint = AppColors.Primary,
+                    modifier = Modifier.size(40.dp)
+                )
+            },
+            title = {
+                Text(
+                    "اطلاعات مودم مورد نیاز است",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    Text("برای اعمال خودکار، اطلاعات مودم را وارد کنید:")
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = dialogBrand,
+                        onValueChange = { dialogBrand = it },
+                        label = { Text("برند (TP-Link/D-Link/Zyxel/Tenda)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = dialogUsername,
+                        onValueChange = { dialogUsername = it },
+                        label = { Text("نام کاربری") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = dialogPassword,
+                        onValueChange = { dialogPassword = it },
+                        label = { Text("رمز عبور") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = dialogIp,
+                        onValueChange = { dialogIp = it },
+                        label = { Text("IP مودم") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (dialogBrand.isNotEmpty() && dialogPassword.isNotEmpty()) {
+                            val config = ModemConfig(
+                                brand = dialogBrand,
+                                username = dialogUsername,
+                                password = dialogPassword,
+                                ipAddress = dialogIp
+                            )
+                            viewModel.applyModemOptimization(config)
+                            showManualLoginDialog = false
+                        } else {
+                            Toast.makeText(context, "⚠️ برند و رمز عبور الزامی است", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.Primary,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("اتصال و اعمال", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showManualLoginDialog = false }) {
+                    Text("انصراف")
+                }
+            }
+        )
+    }
+
+    // ========== دیالوگ پیشرفت اعمال تنظیمات ==========
+    if (isOptimizing) {
+        AlertDialog(
+            onDismissRequest = { },
+            icon = {
+                CircularProgressIndicator(color = AppColors.Warning)
+            },
+            title = {
+                Text("در حال اعمال تنظیمات...", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column {
+                    Text("لطفاً صبر کنید...\n\n• اتصال به مودم\n• خواندن تنظیمات فعلی\n• اعمال کانال بهینه\n• ذخیره تنظیمات")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "⚠️ مودم را خاموش نکنید",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = { },
+            dismissButton = { }
+        )
     }
 }
 
