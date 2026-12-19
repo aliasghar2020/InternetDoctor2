@@ -9,12 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,18 +37,12 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
     val locationTestRepo = remember { LocationTestRepository(context) }
     val locationTests by locationTestRepo.locationTestsFlow.collectAsState(initial = emptyList())
-    
-    // ✅ اضافه کردن coroutine scope
     val scope = rememberCoroutineScope()
 
     var hasLocationPermission by remember { mutableStateOf(false) }
-    var currentLocation by remember { mutableStateOf<Location?>(null) }
 
     LaunchedEffect(Unit) {
         hasLocationPermission = checkLocationPermission(context)
-        if (hasLocationPermission) {
-            currentLocation = getCurrentLocation(context)
-        }
     }
 
     Scaffold(
@@ -74,10 +63,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 actions = {
                     if (locationTests.isNotEmpty()) {
                         IconButton(onClick = {
-                            // ✅ استفاده از scope.launch به جای CoroutineScope
-                            scope.launch {
-                                locationTestRepo.clearTests()
-                            }
+                            scope.launch { locationTestRepo.clearTests() }
                         }) {
                             Icon(Icons.Default.Delete, "پاک کردن", tint = AppColors.Error)
                         }
@@ -87,127 +73,110 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
         }
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر
             AnimatedCard(index = 0) {
-                GradientCard(
-                    gradient = AppGradients.SuccessGradient,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "🗺️ نقشه کیفیت اینترنت",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth()) {
+                    Text("🗺️ نقشه کیفیت اینترنت", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "نتایج تست‌های شما بر اساس موقعیت جغرافیایی",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 13.sp
-                    )
+                    Text("نتایج تست‌های شما بر اساس موقعیت جغرافیایی", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                 }
             }
 
-            // وضعیت دسترسی Location
             if (!hasLocationPermission) {
                 AnimatedCard(index = 1) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                "⚠️ دسترسی Location لازم است",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                            Text("⚠️ دسترسی Location لازم است", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                "برای ثبت موقعیت تست‌ها، لطفاً دسترسی Location را در تنظیمات برنامه فعال کنید.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Text("برای ثبت موقعیت تست‌ها، دسترسی Location را فعال کنید.", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             }
 
-            // آمار کلی
+            // ✅ ✅ ✅ دکمه ثبت دستی تست
+            AnimatedCard(index = 2) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            try {
+                                val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                                val loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
+                                    ?: try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
+                                
+                                val lastResult = viewModel.diagnosisResult.value
+                                if (lastResult?.quality != null) {
+                                    val q = lastResult.quality!!
+                                    locationTestRepo.addTest(
+                                        LocationTestResult(
+                                            id = System.currentTimeMillis(),
+                                            latitude = loc?.latitude ?: 0.0,
+                                            longitude = loc?.longitude ?: 0.0,
+                                            pingMs = q.pingMs,
+                                            downloadSpeed = q.downloadSpeedMbps,
+                                            uploadSpeed = q.uploadSpeedMbps,
+                                            signalDbm = q.signalStrengthDbm,
+                                            isHealthy = lastResult.isHealthy,
+                                            timestamp = lastResult.timestamp,
+                                            locationName = if (loc != null) "موقعیت GPS" else "بدون موقعیت"
+                                        )
+                                    )
+                                }
+                            } catch (e: Exception) { }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary, contentColor = Color.White)
+                ) {
+                    Icon(Icons.Default.AddLocation, null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("ثبت آخرین تست در نقشه", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+
             if (locationTests.isNotEmpty()) {
-                AnimatedCard(index = 2) {
-                    GradientCard(
-                        gradient = AppGradients.BlueGradient,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            "📊 آمار تست‌ها",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                AnimatedCard(index = 3) {
+                    GradientCard(gradient = AppGradients.BlueGradient, modifier = Modifier.fillMaxWidth()) {
+                        Text("📊 آمار تست‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            MapStat("تعداد تست", "${locationTests.size}", Icons.Default.LocationOn)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            MapStat("تعداد", "${locationTests.size}", Icons.Default.LocationOn)
                             MapStat("سالم", "${locationTests.count { it.isHealthy }}", Icons.Default.CheckCircle)
-                            MapStat("مشکل‌دار", "${locationTests.count { !it.isHealthy }}", Icons.Default.Warning)
+                            MapStat("مشکل", "${locationTests.count { !it.isHealthy }}", Icons.Default.Warning)
                         }
                     }
                 }
             }
 
-            // لیست تست‌ها
             if (locationTests.isEmpty()) {
-                AnimatedCard(index = 3) {
+                AnimatedCard(index = 4) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                Icons.Default.LocationOn,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                modifier = Modifier.size(64.dp)
-                            )
+                            Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f), modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(16.dp))
-                            Text(
-                                "هنوز تستی با موقعیت ثبت نشده است",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("هنوز تستی ثبت نشده است", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                "بعد از انجام تست سرعت، موقعیت شما به صورت خودکار ذخیره می‌شود",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text("ابتدا یک تست سرعت انجام دهید، سپس روی «ثبت آخرین تست» بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             } else {
                 locationTests.reversed().forEachIndexed { index, test ->
-                    AnimatedCard(index = index + 4) {
+                    AnimatedCard(index = index + 5) {
                         LocationTestCard(test = test)
                     }
                 }
@@ -223,17 +192,8 @@ fun MapStat(label: String, value: String, icon: ImageVector) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
-        Text(
-            value,
-            color = Color.White,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            label,
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 11.sp
-        )
+        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
     }
 }
 
@@ -249,53 +209,21 @@ fun LocationTestCard(test: LocationTestResult) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    test.locationName,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(test.locationName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "${String.format("%.4f", test.latitude)}, ${String.format("%.4f", test.longitude)}",
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 11.sp
+                    color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp
                 )
-                Text(
-                    dateFormat.format(Date(test.timestamp)),
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 10.sp
-                )
+                Text(dateFormat.format(Date(test.timestamp)), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    "${test.pingMs}ms",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "${String.format("%.1f", test.downloadSpeed)} Mbps",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 12.sp
-                )
+                Text("${test.pingMs}ms", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("${String.format("%.1f", test.downloadSpeed)} Mbps", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
             }
         }
     }
 }
 
 private fun checkLocationPermission(context: Context): Boolean {
-    return ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION
-    ) == PackageManager.PERMISSION_GRANTED
-}
-
-private fun getCurrentLocation(context: Context): Location? {
-    return try {
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?:
-        locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-    } catch (e: Exception) {
-        null
-    }
+    return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }
