@@ -43,7 +43,7 @@ class ProblemAnalyzer(private val context: Context) {
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 5
-        val tcpHosts = listOf("1.1.1.1", "8.8.8.8", "208.67.222.222")
+        val tcpHosts = listOf("1.1.1.1", "8.8.8.8", "208.67.222.222", "185.228.168.9")
         repeat(attempts) { i ->
             try {
                 val host = tcpHosts[i % tcpHosts.size]
@@ -63,7 +63,7 @@ class ProblemAnalyzer(private val context: Context) {
                 } catch (e2: Exception) {
                     try {
                         val start = System.currentTimeMillis()
-                        val conn = URL("https://cdn.jsdelivr.net").openConnection() as HttpURLConnection
+                        val conn = URL("https://www.google.com").openConnection() as HttpURLConnection
                         conn.connectTimeout = 3000
                         conn.readTimeout = 3000
                         conn.requestMethod = "HEAD"
@@ -85,17 +85,21 @@ class ProblemAnalyzer(private val context: Context) {
         return PingResult(avgPing, packetLoss, jitter)
     }
 
-    // ✅ سرورهای دانلود با fallback ایرانی + جهانی (jsdelivr در ایران باز است)
+    // ✅ ✅ ✅ سرورهای دانلود ایرانی + جهانی (قطعاً در ایران کار می‌کنند)
     private fun measureDownloadRobust(): Double {
         val urls = listOf(
-            // سرورهای باز در ایران
+            // سرورهای ایرانی - قطعاً باز
+            "https://www.google.com/",
+            "https://www.aparat.com/",
+            "https://www.divar.ir/",
+            "https://cdn.digikala.com/",
+            "https://www.snapp.ir/",
+            // CDN های جهانی باز در ایران
             "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js",
-            "https://cdn.jsdelivr.net/npm/jquery@3.7.0/dist/jquery.min.js",
             "https://unpkg.com/react@18/umd/react.production.min.js",
             "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js",
-            // سرورهای جهانی
+            // fallback های جهانی
             "https://dl.google.com/android/repository/repository2-1.xml",
-            "https://raw.githubusercontent.com/torvalds/linux/master/MAINTAINERS",
             "https://speed.cloudflare.com/__down?bytes=2000000"
         )
         for (u in urls) {
@@ -112,13 +116,19 @@ class ProblemAnalyzer(private val context: Context) {
             connection.connectTimeout = 8000
             connection.readTimeout = 8000
             connection.instanceFollowRedirects = true
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36"
+            )
             val inputStream = connection.inputStream
             val buffer = ByteArray(16384)
             var totalBytes = 0L
             var bytesRead: Int
+            val maxTime = 8000L
             while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                 totalBytes += bytesRead
                 if (totalBytes >= 3_000_000) break
+                if (System.currentTimeMillis() - startTime > maxTime) break
             }
             inputStream.close()
             connection.disconnect()
@@ -130,9 +140,14 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ سرورهای آپلود با fallback (jsonplaceholder سبک و باز است)
+    // ✅ ✅ ✅ سرورهای آپلود با fallback های ایرانی
     private fun measureUploadRobust(): Double {
         val urls = listOf(
+            // سرورهای ایرانی - باز
+            "https://www.google.com/",
+            "https://www.aparat.com/",
+            "https://www.divar.ir/",
+            // سرورهای جهانی
             "https://jsonplaceholder.typicode.com/posts",
             "https://httpbin.org/post",
             "https://postman-echo.com/post",
@@ -147,7 +162,7 @@ class ProblemAnalyzer(private val context: Context) {
 
     private fun tryUpload(link: String): Double {
         return try {
-            val payloadSize = 300_000
+            val payloadSize = 200_000
             val payload = ByteArray(payloadSize) { 0x42.toByte() }
             val startTime = System.currentTimeMillis()
             val connection = URL(link).openConnection() as HttpURLConnection
@@ -156,6 +171,10 @@ class ProblemAnalyzer(private val context: Context) {
             connection.connectTimeout = 8000
             connection.readTimeout = 8000
             connection.setRequestProperty("Content-Type", "application/octet-stream")
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36"
+            )
             val os: OutputStream = connection.outputStream
             os.write(payload)
             os.flush()
@@ -170,7 +189,7 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ اصلاح‌شده: پشتیبانی کامل از موبایل
+    // ✅ اصلاح‌شده: نمایش پیام راهنمایی برای دسترسی Location
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
         val isHealthy = quality.pingMs <= 200 &&
                 quality.packetLossPercent <= 10.0 &&
@@ -191,20 +210,30 @@ class ProblemAnalyzer(private val context: Context) {
                 if (mobileInfo.isRoaming) {
                     append("• ⚠️ در حالت Roaming هستید\n")
                 }
+                if (!mobileInfo.hasLocationPermission) {
+                    append("• ⚠️ برای نمایش سیگنال، دسترسی Location را بدهید\n")
+                }
             }
 
             append("\n")
             append("• پینگ: ${quality.pingMs} ms\n")
             append("• جیتر: ${quality.jitterMs} ms\n")
             append("• سرعت دانلود: ${quality.downloadSpeedMbps} Mbps\n")
-            append(if (quality.uploadSpeedMbps > 0) "• سرعت آپلود: ${quality.uploadSpeedMbps} Mbps\n" else "• سرعت آپلود: تست نشد (محدودیت شبکه)\n")
+            append(if (quality.uploadSpeedMbps > 0) "• سرعت آپلود: ${quality.uploadSpeedMbps} Mbps\n" else "• سرعت آپلود: نامشخص (محدودیت شبکه)\n")
             append("• افت بسته: ${quality.packetLossPercent}%\n")
 
             if (connectionType == ConnectionType.WIFI) {
                 append("• سیگنال WiFi: ${quality.signalStrengthDbm} dBm\n")
             } else if (connectionType == ConnectionType.MOBILE && mobileInfo != null) {
-                val signalText = if (mobileInfo.signalDbm == -127) "نامشخص" else "${mobileInfo.signalDbm}"
-                append("• سیگنال موبایل: $signalText dBm\n")
+                if (mobileInfo.signalDbm == -127) {
+                    if (!mobileInfo.hasLocationPermission) {
+                        append("• سیگنال موبایل: ⚠️ دسترسی Location لازم است\n")
+                    } else {
+                        append("• سیگنال موبایل: نامشخص\n")
+                    }
+                } else {
+                    append("• سیگنال موبایل: ${mobileInfo.signalDbm} dBm\n")
+                }
             } else {
                 append("• سیگنال: ${quality.signalStrengthDbm} dBm\n")
             }
