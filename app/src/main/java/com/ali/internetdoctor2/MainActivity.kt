@@ -25,13 +25,45 @@ import com.ali.internetdoctor2.ui.screens.SplashScreen
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.ThemeManager
 
+// ✅ رنگ‌های تم روشن
+private val LightColors = lightColorScheme(
+    primary = ComposeColor(0xFF0066CC),
+    secondary = ComposeColor(0xFF00D4FF),
+    tertiary = ComposeColor(0xFF7C4DFF),
+    background = ComposeColor(0xFFF5F5F5),
+    surface = ComposeColor(0xFFFFFFFF),
+    surfaceVariant = ComposeColor(0xFFE8E8F0),
+    onPrimary = ComposeColor.White,
+    onSecondary = ComposeColor.White,
+    onBackground = ComposeColor(0xFF121212),
+    onSurface = ComposeColor(0xFF121212),
+    onSurfaceVariant = ComposeColor(0xFF555555)
+)
+
+// ✅ رنگ‌های تم تاریک
+private val DarkColors = darkColorScheme(
+    primary = ComposeColor(0xFF0088FF),
+    secondary = ComposeColor(0xFF00D4FF),
+    tertiary = ComposeColor(0xFFB388FF),
+    background = ComposeColor(0xFF121212),
+    surface = ComposeColor(0xFF1E1E1E),
+    surfaceVariant = ComposeColor(0xFF2C2C2C),
+    onPrimary = ComposeColor.White,
+    onSecondary = ComposeColor.White,
+    onBackground = ComposeColor.White,
+    onSurface = ComposeColor.White,
+    onSurfaceVariant = ComposeColor(0xFFB0B0B0)
+)
+
 class MainActivity : ComponentActivity() {
+
+    // ✅ State برای force recreate
+    private var themeChangeCounter = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // ✅ استفاده از android.graphics.Color برای statusBarColor
+
         window.statusBarColor = android.graphics.Color.parseColor("#003d7a")
-        
         val savedLang = LanguageManager.getLanguage(this)
         LanguageManager.applyLanguage(this, savedLang)
 
@@ -40,38 +72,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             // ✅ خواندن تم از ThemeManager
             val themeMode = ThemeManager.loadTheme(this)
-            val isDark = ThemeManager.isDarkMode(this)
+            val systemDark = isSystemInDarkTheme()
 
-            // ✅ تعریف رنگ‌های سفارشی با ComposeColor
-            val colorScheme = if (isDark) {
-                darkColorScheme(
-                    primary = ComposeColor(0xFF0066CC.toInt()),
-                    secondary = ComposeColor(0xFF00D4FF.toInt()),
-                    tertiary = ComposeColor(0xFF7C4DFF.toInt()),
-                    background = ComposeColor(0xFF121212.toInt()),
-                    surface = ComposeColor(0xFF1E1E1E.toInt()),
-                    surfaceVariant = ComposeColor(0xFF2C2C2C.toInt()),
-                    onPrimary = ComposeColor.White,
-                    onSecondary = ComposeColor.White,
-                    onBackground = ComposeColor.White,
-                    onSurface = ComposeColor.White,
-                    onSurfaceVariant = ComposeColor(0xFFB0B0B0.toInt())
-                )
-            } else {
-                lightColorScheme(
-                    primary = ComposeColor(0xFF0066CC.toInt()),
-                    secondary = ComposeColor(0xFF00D4FF.toInt()),
-                    tertiary = ComposeColor(0xFF7C4DFF.toInt()),
-                    background = ComposeColor(0xFFF5F5F5.toInt()),
-                    surface = ComposeColor(0xFFFFFFFF.toInt()),
-                    surfaceVariant = ComposeColor(0xFFE8E8F0.toInt()),
-                    onPrimary = ComposeColor.White,
-                    onSecondary = ComposeColor.White,
-                    onBackground = ComposeColor(0xFF121212.toInt()),
-                    onSurface = ComposeColor(0xFF121212.toInt()),
-                    onSurfaceVariant = ComposeColor(0xFF555555.toInt())
-                )
+            // ✅ محاسبه تم نهایی
+            val isDark = when (themeMode) {
+                ThemeManager.ThemeMode.LIGHT -> false
+                ThemeManager.ThemeMode.DARK -> true
+                ThemeManager.ThemeMode.SYSTEM -> systemDark
             }
+
+            // ✅ انتخاب colorScheme بر اساس تم
+            val colorScheme = if (isDark) DarkColors else LightColors
 
             var showSplash by remember { mutableStateOf(true) }
 
@@ -83,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 Font(R.font.vazirmatn_bold, FontWeight.Black)
             )
 
+            // ✅ اعمال MaterialTheme با colorScheme درست
             MaterialTheme(
                 colorScheme = colorScheme,
                 typography = MaterialTheme.typography
@@ -93,7 +105,10 @@ class MainActivity : ComponentActivity() {
                         fontFamily = vazirFontFamily
                     )
                 ) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = colorScheme.background
+                    ) {
                         if (showSplash) {
                             SplashScreen(onSplashFinished = { showSplash = false })
                         } else {
