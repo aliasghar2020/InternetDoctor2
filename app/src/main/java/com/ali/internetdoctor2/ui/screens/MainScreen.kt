@@ -62,18 +62,8 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
-                ),
-                actions = {
-                    IconButton(onClick = { navController.navigate("modem_optimizer") }) {
-                        Icon(Icons.Default.Settings, "بهینه‌ساز مودم", tint = AppColors.Primary)
-                    }
-                    IconButton(onClick = { navController.navigate("gamer") }) {
-                        Icon(Icons.Default.SportsEsports, "حالت گیمر", tint = AppColors.Purple)
-                    }
-                    IconButton(onClick = { navController.navigate("advanced") }) {
-                        Icon(Icons.Default.Info, "تست‌های پیشرفته", tint = AppColors.Teal)
-                    }
-                }
+                )
+                // ✅ آیکون‌های تکراری حذف شدند - فقط عنوان باقی ماند
             )
         }
     ) { paddingValues ->
