@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -109,6 +108,12 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
             }
+
+            // ========== ✅ کارت هشدار VPN ==========
+            VpnWarningCard(
+                modifier = Modifier.fillMaxWidth(),
+                customMessage = "VPN اطلاعات ISP و DNS Leak را مخفی می‌کند."
+            )
 
             // کارت DNS Leak
             AnimatedCard(index = 1) {
