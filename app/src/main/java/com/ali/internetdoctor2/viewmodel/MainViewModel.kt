@@ -17,9 +17,11 @@ import com.ali.internetdoctor2.network.DNSLeakResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
 import com.ali.internetdoctor2.network.GamerTestResult
 import com.ali.internetdoctor2.network.ISPInfo
+import com.ali.internetdoctor2.network.MobileNetworkInfo
 import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.NATType
+import com.ali.internetdoctor2.network.NetworkInfoProvider
 import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.NetworkMonitorService
 import com.ali.internetdoctor2.utils.LanguageManager
@@ -95,18 +97,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _controlMessage = MutableStateFlow<String?>(null)
     val controlMessage: StateFlow<String?> = _controlMessage
 
-    // ✅ وضعیت تست خودکار
     private val _isAutoTestEnabled = MutableStateFlow(false)
     val isAutoTestEnabled: StateFlow<Boolean> = _isAutoTestEnabled
 
     private val _autoTestInterval = MutableStateFlow(30)
     val autoTestInterval: StateFlow<Int> = _autoTestInterval
 
-    // ✅ وضعیت تم
     private val _themeMode = MutableStateFlow(ThemeManager.ThemeMode.SYSTEM)
     val themeMode: StateFlow<ThemeManager.ThemeMode> = _themeMode
 
+    // ✅ جدید: اطلاعات شبکه موبایل برای مقایسه ISP
+    private val _mobileNetworkInfo = MutableStateFlow<MobileNetworkInfo?>(null)
+    val mobileNetworkInfo: StateFlow<MobileNetworkInfo?> = _mobileNetworkInfo
+
     private val analyzer = ProblemAnalyzer(application)
+    private val networkInfoProvider = NetworkInfoProvider(application)
     private val historyRepository = HistoryRepository(application)
     private val advancedNetworkInfo = AdvancedNetworkInfo(application)
     private val gamerNetworkInfo = GamerNetworkInfo()
@@ -122,10 +127,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _modemConfig.value = config
             }
         }
-        // ✅ بارگذاری وضعیت تست خودکار و تم
         _isAutoTestEnabled.value = AutoTestManager.isAutoTestEnabled(application)
         _autoTestInterval.value = AutoTestManager.getIntervalMinutes(application)
         _themeMode.value = ThemeManager.loadTheme(application)
+        // ✅ بارگذاری اطلاعات شبکه موبایل
+        _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
     }
 
     private fun loadHistory() {
@@ -140,6 +146,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val result = analyzer.analyzeNetwork(_selectedServer.value)
                 _diagnosisResult.value = result
+                // ✅ به‌روزرسانی اطلاعات موبایل بعد از هر تست
+                _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
                 addToHistory(result)
             } catch (e: Exception) {
                 _diagnosisResult.value = DiagnosisResult(false, "خطا: ${e.message}", null, null)
@@ -391,7 +399,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _controlMessage.value = null
     }
 
-    // ✅ توابع جدید برای تست خودکار و تم
     fun toggleAutoTest(enabled: Boolean, intervalMinutes: Int = 30) {
         if (enabled) {
             AutoTestManager.enableAutoTest(app, intervalMinutes)
@@ -406,4 +413,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ThemeManager.setTheme(app, theme)
         _themeMode.value = theme
     }
-}
+
+    // ✅ تابع جدید: دریافت اطلاعات شبکه موبایل
+    fun getMobileNetworkInfo(): MobileNetworkInfo? {
+        return networkInfoProvider.getMobileNetworkInfo()
+    }
