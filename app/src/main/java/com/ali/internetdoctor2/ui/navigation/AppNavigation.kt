@@ -1,15 +1,16 @@
 package com.ali.internetdoctor2.ui.navigation
 
-import android.net.Uri
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.ali.internetdoctor2.ui.screens.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
@@ -21,54 +22,85 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         composable("main", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             MainScreen(viewModel = viewModel, navController = navController)
         }
-        composable("result", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("result",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             ResultScreen(viewModel = viewModel, navController = navController)
         }
-        composable("history", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("history",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             HistoryScreen(viewModel = viewModel, navController = navController)
         }
         composable("chart", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             ChartScreen(viewModel = viewModel, navController = navController)
         }
-        composable("server_map", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("server_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             ServerMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable("modem_list", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("modem_list",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             ModemListScreen(navController = navController)
         }
-        composable("modem_panel/{url}") { backStackEntry ->
-            val encodedUrl = backStackEntry.arguments?.getString("url") ?: ""
-            val decodedUrl = if (encodedUrl.isNotEmpty()) Uri.decode(encodedUrl) else "http://192.168.1.1"
-            ModemWebViewScreen(gatewayUrl = decodedUrl, navController = navController)
+        // ✅ اصلاح URL decode
+        composable(
+            route = "modem_panel/{url}",
+            arguments = listOf(navArgument("url") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val url = backStackEntry.arguments?.getString("url") ?: "http://192.168.1.1"
+            ModemWebViewScreen(gatewayUrl = url, navController = navController)
         }
-        composable("guide", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("guide",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             GuideScreen(navController = navController)
         }
-        composable("advanced", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("advanced",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
-        composable("gamer", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("gamer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             GamerScreen(navController = navController)
         }
-        composable("modem_optimizer", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("modem_optimizer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             ModemOptimizerScreen(navController = navController)
         }
-        composable("device_control", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("device_control",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             DeviceControlScreen(viewModel = viewModel, navController = navController)
         }
-        composable("settings", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("settings",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             SettingsScreen(navController = navController)
         }
-        composable("isp_comparison", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("isp_comparison",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             IspComparisonScreen(viewModel = viewModel, navController = navController)
         }
-        composable("quality_map", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("quality_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             QualityMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable("security_test", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("security_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             SecurityTestScreen(navController = navController)
         }
-        composable("pro_features", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+        composable("pro_features",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }) {
             ProFeaturesScreen(navController = navController)
         }
     }
