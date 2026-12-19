@@ -27,34 +27,33 @@ class ModemController {
     suspend fun connect(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             Log.d("ModemController", "Connecting to ${config.brand} at ${config.ipAddress}")
-            
-            // ✅ اول تست می‌کنیم که آیا اصلاً به مودم می‌توانیم وصل شویم
+
             if (!canReachModem(config.ipAddress)) {
                 return@withContext Result.failure(
                     Exception("مودم در ${config.ipAddress} پاسخ نمی‌دهد.\n\n" +
-                    "بررسی کنید:\n" +
-                    "• به وای‌فای مودم متصل هستید (نه موبایل)\n" +
-                    "• VPN خاموش است\n" +
-                    "• IP مودم درست است")
+                    "💡 راه‌حل‌ها:\n" +
+                    "• IP مودم را تغییر دهید (192.168.0.1 یا 192.168.1.1)\n" +
+                    "• مطمئن شوید به وای‌فای مودم متصل هستید\n" +
+                    "• VPN را خاموش کنید")
                 )
             }
 
-            val result = when (config.brand.lowercase()) {
+            val result = when (config.brand.lowercase().trim()) {
                 "tp-link", "tplink" -> connectTPLink(config)
-                "d-link", "dlink" -> connectDLink(config)
+                "d-link", "dlink" -> connectDLink2730(config)
                 "zyxel" -> connectZyxel(config)
                 "tenda" -> connectTenda(config)
-                "generic", "عمومی", "سایر" -> connectGeneric(config)
+                "huawei" -> connectHuawei(config)
+                "generic", "سایر (عمومی)", "عمومی" -> connectGeneric(config)
                 else -> connectGeneric(config)
             }
-            
-            // ✅ اگر برند انتخابی کار نکرد، Generic را امتحان کن
-            if (result.isFailure && config.brand.lowercase() != "generic") {
+
+            if (result.isFailure && config.brand.lowercase().trim() != "generic") {
                 Log.d("ModemController", "Brand-specific failed, trying Generic")
                 val genericResult = connectGeneric(config)
                 if (genericResult.isSuccess) return@withContext genericResult
             }
-            
+
             result
         } catch (e: Exception) {
             Log.e("ModemController", "Connection error", e)
@@ -62,7 +61,6 @@ class ModemController {
         }
     }
 
-    // ✅ بررسی دسترسی به مودم
     private fun canReachModem(ip: String): Boolean {
         return try {
             val url = URL("http://$ip/")
@@ -72,13 +70,67 @@ class ModemController {
             conn.instanceFollowRedirects = true
             val code = conn.responseCode
             conn.disconnect()
-            code in 200..499 // حتی 401 هم یعنی مودم در دسترس است
+            code in 200..499
         } catch (e: Exception) {
             false
         }
     }
 
-    // ✅ ✅ ✅ حالت Generic - برای همه مودم‌ها با HTTP Basic Auth
+    // ✅ مخصوص D-Link DSL-2730U - چند endpoint را امتحان می‌کند
+    private fun connectDLink2730(config: ModemConfig): Result<String> {
+        val endpoints = listOf(
+            Triple("session.cgi", "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}"),
+            Triple("login.cgi", "username=${config.username}&password=${config.password}"),
+            Triple("goform/login", "login=${config.username}&password=${config.password}"),
+            Triple("html/login.html", "username=${config.username}&password=${config.password}"),
+            Triple("pages/login.html", "user=${config.username}&pass=${config.password}")
+        )
+
+        for ((endpoint, data) in endpoints) {
+            try {
+                val url = URL("http://${config.ipAddress}/$endpoint")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 4000
+                conn.readTimeout = 4000
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                conn.outputStream.write(data.toByteArray())
+
+                val responseCode = conn.responseCode
+                val response = if (responseCode == 200) {
+                    conn.inputStream.bufferedReader().readText()
+                } else {
+                    conn.errorStream?.bufferedReader()?.readText() ?: ""
+                }
+
+                Log.d("ModemController", "Endpoint $endpoint: code=$responseCode")
+
+                sessionManager.extractSessionFromResponse(conn.headerFields)
+
+                if (responseCode == 200 && (
+                    response.contains("SUCCESS", ignoreCase = true) ||
+                    response.contains("status", ignoreCase = true) ||
+                    response.contains("login", ignoreCase = true) ||
+                    response.contains("ok", ignoreCase = true) ||
+                    response.contains("true", ignoreCase = true) ||
+                    (response.isNotEmpty() && !response.contains("error", ignoreCase = true))
+                )) {
+                    sessionManager.setSession(sessionManager.getSessionCookie(), null)
+                    conn.disconnect()
+                    return Result.success("متصل شد به D-Link DSL-2730U ✅")
+                }
+
+                conn.disconnect()
+            } catch (e: Exception) {
+                Log.d("ModemController", "Endpoint $endpoint failed: ${e.message}")
+            }
+        }
+
+        return connectGeneric(config)
+    }
+
+    // ✅ HTTP Basic Auth (برای اکثر مودم‌ها)
     private fun connectGeneric(config: ModemConfig): Result<String> {
         return try {
             val url = URL("http://${config.ipAddress}/")
@@ -86,37 +138,63 @@ class ModemController {
             conn.connectTimeout = 5000
             conn.readTimeout = 5000
             conn.instanceFollowRedirects = true
-            
-            // HTTP Basic Auth
+
             val credentials = "${config.username}:${config.password}"
             val encoded = Base64.encodeToString(credentials.toByteArray(), Base64.NO_WRAP)
             conn.setRequestProperty("Authorization", "Basic $encoded")
-            
+
             val responseCode = conn.responseCode
             conn.disconnect()
-            
+
             if (responseCode in 200..399) {
                 sessionManager.setSession("auth=$encoded", "generic_session")
-                Result.success("متصل شد به مودم (حالت عمومی)")
+                Result.success("متصل شد به مودم (HTTP Basic Auth) ✅")
             } else if (responseCode == 401) {
-                Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است (401)"))
+                Result.failure(Exception("رمز عبور اشتباه است (401)\n\n" +
+                    "💡 رمز مودم را از پشت دستگاه چک کنید\n" +
+                    "معمولاً admin/admin است"))
             } else {
-                Result.failure(Exception("مودم پاسخ داد ولی با کد $responseCode"))
+                Result.failure(Exception("مودم پاسخ داد ولی کد $responseCode"))
             }
         } catch (e: Exception) {
-            Result.failure(Exception("خطا در اتصال عمومی: ${e.message}"))
+            Result.failure(Exception("خطا در اتصال: ${e.message}"))
+        }
+    }
+
+    private fun connectHuawei(config: ModemConfig): Result<String> {
+        return try {
+            val url = URL("http://${config.ipAddress}/api/user/login")
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            val data = "User=admin&Password=${config.password}&LoginType=0"
+            conn.outputStream.write(data.toByteArray())
+            sessionManager.extractSessionFromResponse(conn.headerFields)
+            val response = conn.inputStream.bufferedReader().readText()
+            val responseCode = conn.responseCode
+            if (responseCode == 200 && (response.contains("response") || response.contains("OK"))) {
+                sessionManager.setSession(sessionManager.getSessionCookie(), "huawei")
+                Result.success("متصل شد به Huawei")
+            } else {
+                connectGeneric(config)
+            }
+        } catch (e: Exception) {
+            connectGeneric(config)
         }
     }
 
     suspend fun optimizeWifi(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا باید به مودم متصل شوید"))
-            when (config.brand.lowercase()) {
+            when (config.brand.lowercase().trim()) {
                 "tp-link", "tplink" -> optimizeTPLinkWifi(config)
                 "d-link", "dlink" -> optimizeDLinkWifi(config)
                 "zyxel" -> optimizeZyxelWifi(config)
                 "tenda" -> optimizeTendaWifi(config)
-                else -> Result.failure(Exception("بهینه‌سازی خودکار برای این برند پشتیبانی نمی‌شود. از پنل مودم استفاده کنید."))
+                else -> Result.failure(Exception("بهینه‌سازی خودکار برای این برند پشتیبانی نمی‌شود.\n\n💡 از پنل مودم استفاده کنید."))
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -124,12 +202,12 @@ class ModemController {
     suspend fun getConnectedDevices(config: ModemConfig): Result<List<ConnectedDevice>> = withContext(Dispatchers.IO) {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا باید به مودم متصل شوید"))
-            when (config.brand.lowercase()) {
+            when (config.brand.lowercase().trim()) {
                 "tp-link", "tplink" -> getTPLinkDevices(config)
                 "d-link", "dlink" -> getDLinkDevices(config)
                 "zyxel" -> getZyxelDevices(config)
                 "tenda" -> getTendaDevices(config)
-                else -> Result.failure(Exception("دریافت دستگاه‌ها برای این برند پشتیبانی نمی‌شود. از پنل مودم استفاده کنید."))
+                else -> Result.failure(Exception("دریافت دستگاه‌ها برای این برند پشتیبانی نمی‌شود.\n\n💡 از پنل مودم استفاده کنید."))
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -137,12 +215,12 @@ class ModemController {
     suspend fun enableMacFiltering(config: ModemConfig, allowedMac: String): Result<String> = withContext(Dispatchers.IO) {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا باید به مودم متصل شوید"))
-            when (config.brand.lowercase()) {
+            when (config.brand.lowercase().trim()) {
                 "tp-link", "tplink" -> enableTPLinkMacFiltering(config, allowedMac)
                 "d-link", "dlink" -> enableDLinkMacFiltering(config, allowedMac)
                 "zyxel" -> enableZyxelMacFiltering(config, allowedMac)
                 "tenda" -> enableTendaMacFiltering(config, allowedMac)
-                else -> Result.failure(Exception("MAC Filtering برای این برند پشتیبانی نمی‌شود. از پنل مودم استفاده کنید."))
+                else -> Result.failure(Exception("MAC Filtering برای این برند پشتیبانی نمی‌شود.\n\n💡 از پنل مودم استفاده کنید."))
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -150,12 +228,12 @@ class ModemController {
     suspend fun disableMacFiltering(config: ModemConfig): Result<String> = withContext(Dispatchers.IO) {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا باید به مودم متصل شوید"))
-            when (config.brand.lowercase()) {
+            when (config.brand.lowercase().trim()) {
                 "tp-link", "tplink" -> disableTPLinkMacFiltering(config)
                 "d-link", "dlink" -> disableDLinkMacFiltering(config)
                 "zyxel" -> disableZyxelMacFiltering(config)
                 "tenda" -> disableTendaMacFiltering(config)
-                else -> Result.failure(Exception("بازگردانی برای این برند پشتیبانی نمی‌شود. از پنل مودم استفاده کنید."))
+                else -> Result.failure(Exception("بازگردانی برای این برند پشتیبانی نمی‌شود.\n\n💡 از پنل مودم استفاده کنید."))
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -199,9 +277,9 @@ class ModemController {
             val data = "operation=write&channel=36&channel_width=80&mode=11ac"
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("تنظیمات WiFi بهینه شد (Channel: 36, Width: 80MHz, Mode: AC)")
-            else Result.failure(Exception("خطا در اعمال تنظیمات (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}")) }
+            if (responseCode == 200) Result.success("تنظیمات WiFi بهینه شد")
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun getTPLinkDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
@@ -228,7 +306,7 @@ class ModemController {
                 }
             }
             Result.success(devices)
-        } catch (e: Exception) { Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}")) }
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun enableTPLinkMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
@@ -245,9 +323,9 @@ class ModemController {
             val data = "operation=write&mac_filter_mode=whitelist&mac_list=$allowedMac&mac_filter_enabled=1"
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("MAC Filtering فعال شد - فقط دستگاه شما متصل است")
-            else Result.failure(Exception("خطا در فعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در فعال‌سازی MAC Filtering: ${e.message}")) }
+            if (responseCode == 200) Result.success("MAC Filtering فعال شد")
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun disableTPLinkMacFiltering(config: ModemConfig): Result<String> {
@@ -264,21 +342,17 @@ class ModemController {
             val data = "operation=write&mac_filter_enabled=0"
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("MAC Filtering غیرفعال شد - همه دستگاه‌ها متصل شدند")
-            else Result.failure(Exception("خطا در غیرفعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}")) }
+            if (responseCode == 200) Result.success("MAC Filtering غیرفعال شد")
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
-    // ========== D-Link (با چند endpoint) ==========
-    private fun connectDLink(config: ModemConfig): Result<String> {
-        // ✅ چند endpoint را امتحان می‌کند
+    // ========== D-Link (DSL-2730U) ==========
+    private fun optimizeDLinkWifi(config: ModemConfig): Result<String> {
         val endpoints = listOf(
-            "session.cgi" to "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}",
-            "login.cgi" to "username=${config.username}&password=${config.password}",
-            "goform/login" to "login=${config.username}&password=${config.password}"
+            "goform/formWlanSetup" to "wl_channel=36&wl_bw=80&wl_mode=ac",
+            "goform/setWlan" to "channel=36&bw=80&mode=ac"
         )
-        
-        var lastError = ""
         for ((endpoint, data) in endpoints) {
             try {
                 val url = URL("http://${config.ipAddress}/$endpoint")
@@ -288,105 +362,92 @@ class ModemController {
                 conn.connectTimeout = 5000
                 conn.readTimeout = 5000
                 conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                sessionManager.applySessionToConnection(conn)
                 conn.outputStream.write(data.toByteArray())
                 val responseCode = conn.responseCode
-                if (responseCode == 200) {
-                    val response = conn.inputStream.bufferedReader().readText()
-                    sessionManager.extractSessionFromResponse(conn.headerFields)
-                    if (response.contains("SUCCESS", ignoreCase = true) || 
-                        response.contains("status", ignoreCase = true) ||
-                        response.contains("login", ignoreCase = true)) {
-                        sessionManager.setSession(sessionManager.getSessionCookie(), null)
-                        return Result.success("متصل شد به D-Link")
-                    }
-                }
+                if (responseCode == 200) return Result.success("تنظیمات WiFi بهینه شد")
                 conn.disconnect()
-            } catch (e: Exception) {
-                lastError = e.message ?: "unknown"
-            }
+            } catch (e: Exception) { }
         }
-        
-        // ✅ اگر همه endpoints شکست خورد، از Generic استفاده کن
-        return connectGeneric(config)
-    }
-
-    private fun optimizeDLinkWifi(config: ModemConfig): Result<String> {
-        return try {
-            val url = URL("http://${config.ipAddress}/goform/formWlanSetup")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            sessionManager.applySessionToConnection(conn)
-            val data = "wl_channel=36&wl_bw=80&wl_mode=ac"
-            conn.outputStream.write(data.toByteArray())
-            val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("تنظیمات WiFi بهینه شد")
-            else Result.failure(Exception("خطا در اعمال تنظیمات (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}")) }
+        return Result.failure(Exception("خطا در بهینه‌سازی - از پنل مودم استفاده کنید"))
     }
 
     private fun getDLinkDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
-        return try {
-            val url = URL("http://${config.ipAddress}/get_dhcp_leases.cgi")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            sessionManager.applySessionToConnection(conn)
-            val response = conn.inputStream.bufferedReader().readText()
-            val devices = mutableListOf<ConnectedDevice>()
-            val lines = response.split("\n")
-            for (line in lines) {
-                val parts = line.split(",")
-                if (parts.size >= 3) {
-                    devices.add(ConnectedDevice(
-                        macAddress = parts[0].trim(),
-                        ipAddress = parts[1].trim(),
-                        deviceName = parts[2].trim()
-                    ))
+        val endpoints = listOf("get_dhcp_leases.cgi", "goform/getDHCPLeases")
+        for (endpoint in endpoints) {
+            try {
+                val url = URL("http://${config.ipAddress}/$endpoint")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                sessionManager.applySessionToConnection(conn)
+                val response = conn.inputStream.bufferedReader().readText()
+                val devices = mutableListOf<ConnectedDevice>()
+                val lines = response.split("\n")
+                for (line in lines) {
+                    val parts = line.split(",")
+                    if (parts.size >= 2) {
+                        devices.add(ConnectedDevice(
+                            macAddress = parts[0].trim(),
+                            ipAddress = parts[1].trim(),
+                            deviceName = if (parts.size > 2) parts[2].trim() else "Unknown"
+                        ))
+                    }
                 }
-            }
-            Result.success(devices)
-        } catch (e: Exception) { Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}")) }
+                conn.disconnect()
+                if (devices.isNotEmpty()) return Result.success(devices)
+            } catch (e: Exception) { }
+        }
+        return Result.failure(Exception("خطا در دریافت دستگاه‌ها - از پنل مودم استفاده کنید"))
     }
 
     private fun enableDLinkMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
-        return try {
-            val url = URL("http://${config.ipAddress}/goform/formMacFilter")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            sessionManager.applySessionToConnection(conn)
-            val data = "mac_filter_mode=allow&mac_list=$allowedMac&mac_filter_enabled=1"
-            conn.outputStream.write(data.toByteArray())
-            val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("MAC Filtering فعال شد")
-            else Result.failure(Exception("خطا در فعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در فعال‌سازی: ${e.message}")) }
+        val endpoints = listOf(
+            "goform/formMacFilter" to "mac_filter_mode=allow&mac_list=$allowedMac&mac_filter_enabled=1",
+            "goform/setMacFilter" to "mode=whitelist&mac=$allowedMac&enable=1"
+        )
+        for ((endpoint, data) in endpoints) {
+            try {
+                val url = URL("http://${config.ipAddress}/$endpoint")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                sessionManager.applySessionToConnection(conn)
+                conn.outputStream.write(data.toByteArray())
+                val responseCode = conn.responseCode
+                if (responseCode == 200) return Result.success("MAC Filtering فعال شد")
+                conn.disconnect()
+            } catch (e: Exception) { }
+        }
+        return Result.failure(Exception("خطا در فعال‌سازی - از پنل مودم استفاده کنید"))
     }
 
     private fun disableDLinkMacFiltering(config: ModemConfig): Result<String> {
-        return try {
-            val url = URL("http://${config.ipAddress}/goform/formMacFilter")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            sessionManager.applySessionToConnection(conn)
-            val data = "mac_filter_enabled=0"
-            conn.outputStream.write(data.toByteArray())
-            val responseCode = conn.responseCode
-            if (responseCode == 200) Result.success("MAC Filtering غیرفعال شد")
-            else Result.failure(Exception("خطا در غیرفعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}")) }
+        val endpoints = listOf(
+            "goform/formMacFilter" to "mac_filter_enabled=0",
+            "goform/setMacFilter" to "enable=0"
+        )
+        for ((endpoint, data) in endpoints) {
+            try {
+                val url = URL("http://${config.ipAddress}/$endpoint")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                sessionManager.applySessionToConnection(conn)
+                conn.outputStream.write(data.toByteArray())
+                val responseCode = conn.responseCode
+                if (responseCode == 200) return Result.success("MAC Filtering غیرفعال شد")
+                conn.disconnect()
+            } catch (e: Exception) { }
+        }
+        return Result.failure(Exception("خطا در غیرفعال‌سازی - از پنل مودم استفاده کنید"))
     }
 
     // ========== Zyxel ==========
@@ -414,7 +475,7 @@ class ModemController {
                 sessionManager.setSession(sessionManager.getSessionCookie(), sessionId)
                 Result.success("متصل شد به Zyxel")
             } else Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در اتصال: ${e.message}")) }
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun optimizeZyxelWifi(config: ModemConfig): Result<String> {
@@ -437,8 +498,8 @@ class ModemController {
             conn.outputStream.write(json.toString().toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("تنظیمات WiFi بهینه شد")
-            else Result.failure(Exception("خطا در اعمال تنظیمات (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun getZyxelDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
@@ -468,7 +529,7 @@ class ModemController {
                 }
             }
             Result.success(devices)
-        } catch (e: Exception) { Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}")) }
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun enableZyxelMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
@@ -491,8 +552,8 @@ class ModemController {
             conn.outputStream.write(json.toString().toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("MAC Filtering فعال شد")
-            else Result.failure(Exception("خطا در فعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در فعال‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun disableZyxelMacFiltering(config: ModemConfig): Result<String> {
@@ -511,8 +572,8 @@ class ModemController {
             conn.outputStream.write(json.toString().toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("MAC Filtering غیرفعال شد")
-            else Result.failure(Exception("خطا در غیرفعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     // ========== Tenda ==========
@@ -528,21 +589,12 @@ class ModemController {
             val data = "cmd=login&password=${config.password}"
             conn.outputStream.write(data.toByteArray())
             sessionManager.extractSessionFromResponse(conn.headerFields)
-            val response = conn.inputStream.bufferedReader().readText()
             val responseCode = conn.responseCode
-            if (responseCode == 200 && (response.contains("\"error\":0") || 
-                response.contains("\"result\":\"success\"") || 
-                response.contains("\"status\":\"success\"") ||
-                response.isNotEmpty())) {
+            if (responseCode == 200) {
                 sessionManager.setSession(sessionManager.getSessionCookie(), "tenda_session")
                 Result.success("متصل شد به Tenda")
-            } else {
-                if (responseCode == 200 && response.isNotEmpty()) {
-                    sessionManager.setSession(sessionManager.getSessionCookie(), "tenda_session")
-                    Result.success("متصل شد به Tenda")
-                } else Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است"))
-            }
-        } catch (e: Exception) { Result.failure(Exception("خطا در اتصال به Tenda: ${e.message}")) }
+            } else Result.failure(Exception("نام کاربری یا رمز عبور اشتباه است"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun optimizeTendaWifi(config: ModemConfig): Result<String> {
@@ -555,12 +607,12 @@ class ModemController {
             conn.readTimeout = 5000
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             sessionManager.applySessionToConnection(conn)
-            val data = "cmd=setWifiBasic&channel=36&bw=80&mode=11ac&ssid=${config.username}"
+            val data = "cmd=setWifiBasic&channel=36&bw=80&mode=11ac"
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("تنظیمات WiFi بهینه شد")
-            else Result.failure(Exception("خطا در اعمال تنظیمات (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در بهینه‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun getTendaDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
@@ -580,27 +632,15 @@ class ModemController {
                     for (i in 0 until stationList.length()) {
                         val station = stationList.getJSONObject(i)
                         devices.add(ConnectedDevice(
-                            macAddress = station.optString("mac", "").replace(":", "").uppercase(),
+                            macAddress = station.optString("mac", ""),
                             ipAddress = station.optString("ip", "نامشخص"),
-                            deviceName = station.optString("name", station.optString("hostname", "Unknown"))
+                            deviceName = station.optString("name", "Unknown")
                         ))
                     }
                 }
-            } catch (e: Exception) {
-                val lines = response.split("\n")
-                for (line in lines) {
-                    val parts = line.split(",")
-                    if (parts.size >= 2) {
-                        devices.add(ConnectedDevice(
-                            macAddress = parts[0].trim(),
-                            ipAddress = if (parts.size > 1) parts[1].trim() else "نامشخص",
-                            deviceName = if (parts.size > 2) parts[2].trim() else "Unknown"
-                        ))
-                    }
-                }
-            }
+            } catch (e: Exception) { }
             Result.success(devices)
-        } catch (e: Exception) { Result.failure(Exception("خطا در دریافت دستگاه‌ها: ${e.message}")) }
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun enableTendaMacFiltering(config: ModemConfig, allowedMac: String): Result<String> {
@@ -617,8 +657,8 @@ class ModemController {
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("MAC Filtering فعال شد")
-            else Result.failure(Exception("خطا در فعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در فعال‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
     private fun disableTendaMacFiltering(config: ModemConfig): Result<String> {
@@ -635,7 +675,7 @@ class ModemController {
             conn.outputStream.write(data.toByteArray())
             val responseCode = conn.responseCode
             if (responseCode == 200) Result.success("MAC Filtering غیرفعال شد")
-            else Result.failure(Exception("خطا در غیرفعال‌سازی (کد: $responseCode)"))
-        } catch (e: Exception) { Result.failure(Exception("خطا در غیرفعال‌سازی: ${e.message}")) }
+            else Result.failure(Exception("خطا (کد: $responseCode)"))
+        } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 }
