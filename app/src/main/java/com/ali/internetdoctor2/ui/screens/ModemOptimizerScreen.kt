@@ -1,6 +1,5 @@
 package com.ali.internetdoctor2.ui.screens
 
-import android.util.Log
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +11,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
@@ -29,6 +29,7 @@ import com.ali.internetdoctor2.network.ConnectedDevice
 import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.ModemDetector
+import com.ali.internetdoctor2.network.ModemIpScanner
 import com.ali.internetdoctor2.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,11 +47,13 @@ fun ModemOptimizerScreen(navController: NavController) {
     var ipAddress by remember { mutableStateOf("192.168.1.1") }
     var isConnected by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var isScanningIp by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var macFilteringEnabled by remember { mutableStateOf(false) }
     var connectedDevices by remember { mutableStateOf<List<ConnectedDevice>>(emptyList()) }
+    var foundIps by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    val brands = listOf("TP-Link", "D-Link", "Zyxel")
+    val brands = listOf("TP-Link", "D-Link", "Zyxel", "Tenda", "Huawei", "سایر (عمومی)")
     val modemController = remember { ModemController() }
     val modemDetector = remember { ModemDetector() }
     val modemDataStore = remember { ModemDataStore(context) }
@@ -96,14 +99,117 @@ fun ModemOptimizerScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // کارت تشخیص خودکار
+            // ✅ کارت جدید: پیدا کردن خودکار IP مودم
             AnimatedCard(index = 0) {
+                GradientCard(
+                    gradient = AppGradients.PurpleGradient,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "🔍 پیدا کردن خودکار IP مودم",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "اگر نمی‌دانید IP مودم چیست، این دکمه را بزنید",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            isScanningIp = true
+                            message = "⏳ در حال اسکن شبکه..."
+                            scope.launch {
+                                try {
+                                    val gateway = ModemIpScanner.findGatewayIp()
+                                    val candidates = ModemIpScanner.scanModemIps()
+
+                                    val results = mutableListOf<String>()
+                                    if (gateway != null) results.add("🌐 Gateway: $gateway")
+                                    candidates.forEach { c ->
+                                        val brand = if (c.detectedBrand.isNotEmpty() && c.detectedBrand != "نامشخص") " (${c.detectedBrand})" else ""
+                                        results.add("✅ ${c.ip}$brand")
+                                    }
+
+                                    isScanningIp = false
+                                    if (results.isNotEmpty()) {
+                                        foundIps = candidates.map { it.ip }
+                                        if (gateway != null) ipAddress = gateway
+                                        message = "📡 IP های یافت شده:\n" + results.joinToString("\n") +
+                                            "\n\n✅ روی یکی بزنید تا انتخاب شود"
+                                    } else {
+                                        message = "❌ هیچ مودمی در شبکه پیدا نشد!\n\n" +
+                                            "💡 مطمئن شوید به وای‌فای مودم متصل هستید"
+                                    }
+                                } catch (e: Exception) {
+                                    isScanningIp = false
+                                    message = "❌ خطا: ${e.message}"
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = AppColors.Purple
+                        ),
+                        enabled = !isScanningIp
+                    ) {
+                        if (isScanningIp) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = AppColors.Purple,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("در حال اسکن...", color = AppColors.Purple, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Default.Search, null, tint = AppColors.Purple)
+                            Spacer(Modifier.width(8.dp))
+                            Text("پیدا کردن IP مودم", color = AppColors.Purple, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (foundIps.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "IP های قابل انتخاب:",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        foundIps.forEach { ip ->
+                            Button(
+                                onClick = { ipAddress = ip },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                                shape = AppShapes.ButtonShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (ipAddress == ip)
+                                        AppColors.Success else Color.White.copy(alpha = 0.2f),
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text(ip, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // کارت تشخیص خودکار برند
+            AnimatedCard(index = 1) {
                 GradientCard(
                     gradient = AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "🔍 تشخیص خودکار برند",
+                        "🏷️ تشخیص خودکار برند",
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
@@ -137,7 +243,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                         selectedBrand = brand
                                         message = "✅ برند $brand تشخیص داده شد"
                                     } else {
-                                        message = "⚠️ برند تشخیص داده نشد"
+                                        message = "⚠️ برند تشخیص داده نشد - از «سایر (عمومی)» استفاده کنید"
                                     }
                                 } catch (e: Exception) {
                                     isLoading = false
@@ -154,13 +260,13 @@ fun ModemOptimizerScreen(navController: NavController) {
                     ) {
                         Icon(Icons.Default.AutoFixHigh, null, tint = AppColors.Primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("تشخیص خودکار", fontWeight = FontWeight.Bold)
+                        Text("تشخیص خودکار برند", fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             // کارت انتخاب برند
-            AnimatedCard(index = 1) {
+            AnimatedCard(index = 2) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
@@ -203,7 +309,7 @@ fun ModemOptimizerScreen(navController: NavController) {
             }
 
             // کارت اطلاعات ورود
-            AnimatedCard(index = 2) {
+            AnimatedCard(index = 3) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
@@ -284,8 +390,8 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه اتصال (اصلاح‌شده - دکمه آبی با متن سفید)
-            AnimatedCard(index = 3) {
+            // دکمه اتصال
+            AnimatedCard(index = 4) {
                 Button(
                     onClick = {
                         if (selectedBrand.isEmpty()) {
@@ -305,7 +411,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                         isConnected = true
                                         message = "✅ ${result.getOrDefault("")}"
                                     } else {
-                                        message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                        message = "❌ ${result.exceptionOrNull()?.message}"
                                     }
                                 } catch (e: Exception) {
                                     isLoading = false
@@ -348,7 +454,7 @@ fun ModemOptimizerScreen(navController: NavController) {
 
             // دکمه‌های کنترل
             if (isConnected) {
-                AnimatedCard(index = 4) {
+                AnimatedCard(index = 5) {
                     Button(
                         onClick = {
                             isLoading = true
@@ -362,7 +468,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                     if (result.isSuccess) {
                                         message = "✅ ${result.getOrDefault("")}"
                                     } else {
-                                        message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                        message = "❌ ${result.exceptionOrNull()?.message}"
                                     }
                                 } catch (e: Exception) {
                                     isLoading = false
@@ -385,7 +491,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                     }
                 }
 
-                AnimatedCard(index = 5) {
+                AnimatedCard(index = 6) {
                     Button(
                         onClick = {
                             if (macFilteringEnabled) {
@@ -401,7 +507,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                             macFilteringEnabled = false
                                             message = "✅ ${result.getOrDefault("")}"
                                         } else {
-                                            message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                            message = "❌ ${result.exceptionOrNull()?.message}"
                                         }
                                     } catch (e: Exception) {
                                         isLoading = false
@@ -429,7 +535,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                                     macFilteringEnabled = true
                                                     message = "✅ ${result.getOrDefault("")}"
                                                 } else {
-                                                    message = "❌ خطا: ${result.exceptionOrNull()?.message}"
+                                                    message = "❌ ${result.exceptionOrNull()?.message}"
                                                 }
                                             } else {
                                                 isLoading = false
@@ -437,7 +543,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                             }
                                         } else {
                                             isLoading = false
-                                            message = "❌ خطا: ${devicesResult.exceptionOrNull()?.message}"
+                                            message = "❌ ${devicesResult.exceptionOrNull()?.message}"
                                         }
                                     } catch (e: Exception) {
                                         isLoading = false
@@ -465,9 +571,8 @@ fun ModemOptimizerScreen(navController: NavController) {
                     }
                 }
 
-                // لیست دستگاه‌ها
                 if (connectedDevices.isNotEmpty()) {
-                    AnimatedCard(index = 6) {
+                    AnimatedCard(index = 7) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = AppShapes.CardShape,
@@ -499,14 +604,14 @@ fun ModemOptimizerScreen(navController: NavController) {
 
             // پیام
             if (message.isNotEmpty()) {
-                AnimatedCard(index = 7) {
+                AnimatedCard(index = 8) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
                         colors = CardDefaults.cardColors(
                             containerColor = when {
                                 message.startsWith("✅") -> MaterialTheme.colorScheme.primaryContainer
-                                message.startsWith("⚠️") -> MaterialTheme.colorScheme.errorContainer
+                                message.startsWith("⚠️") -> Color(0xFFFFF3CD)
                                 message.startsWith("❌") -> MaterialTheme.colorScheme.errorContainer
                                 else -> MaterialTheme.colorScheme.surfaceVariant
                             }
@@ -521,20 +626,21 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // راهنما
-            AnimatedCard(index = 8) {
+            // راهنمای D-Link 2730U
+            AnimatedCard(index = 9) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("💡 راهنما", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("💡 راهنمای D-Link DSL-2730U", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("• فقط وقتی کار می‌کند که به وای‌فای مودم متصل باشید", style = MaterialTheme.typography.bodySmall)
-                        Text("• username/password پیش‌فرض معمولاً admin/admin است", style = MaterialTheme.typography.bodySmall)
-                        Text("• پس از بهینه‌سازی ممکن است مودم reboot شود", style = MaterialTheme.typography.bodySmall)
-                        Text("• MAC Filtering همه دستگاه‌ها به جز شما را قطع می‌کند", style = MaterialTheme.typography.bodySmall)
+                        Text("• IP پیش‌فرض: 192.168.1.1 یا 192.168.0.1", style = MaterialTheme.typography.bodySmall)
+                        Text("• Username/Password پیش‌فرض: admin/admin", style = MaterialTheme.typography.bodySmall)
+                        Text("• اگر رمز عوض شده، پشت مودم را چک کنید", style = MaterialTheme.typography.bodySmall)
+                        Text("• برای MAC Filtering: Wireless → Access Control", style = MaterialTheme.typography.bodySmall)
+                        Text("• اگر اتصال نشد، از پنل مودم (دکمه پایین) استفاده کنید", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
