@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,7 +49,6 @@ fun ProFeaturesScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.WarningGradient,
@@ -80,7 +81,6 @@ fun ProFeaturesScreen(navController: NavController) {
                 }
             }
 
-            // ویژگی‌های Pro
             AnimatedCard(index = 1) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -108,7 +108,6 @@ fun ProFeaturesScreen(navController: NavController) {
                 }
             }
 
-            // قیمت‌ها
             AnimatedCard(index = 2) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -156,12 +155,9 @@ fun ProFeaturesScreen(navController: NavController) {
                 }
             }
 
-            // دکمه خرید
             AnimatedCard(index = 3) {
                 Button(
-                    onClick = {
-                        // در نسخه واقعی، اینجا به درگاه پرداخت متصل می‌شود
-                    },
+                    onClick = { },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
@@ -223,8 +219,7 @@ fun PricingOption(
         shape = AppShapes.CardShape,
         color = if (selected) AppColors.Warning.copy(alpha = 0.1f)
         else MaterialTheme.colorScheme.surface,
-        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, AppColors.Warning)
-        else null
+        border = if (selected) BorderStroke(2.dp, AppColors.Warning) else null
     ) {
         Row(
             modifier = Modifier
