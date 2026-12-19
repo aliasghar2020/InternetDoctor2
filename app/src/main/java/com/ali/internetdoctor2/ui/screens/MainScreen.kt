@@ -63,7 +63,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
                 )
-                // ✅ آیکون‌های تکراری حذف شدند - فقط عنوان باقی ماند
             )
         }
     ) { paddingValues ->
@@ -145,7 +144,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
 
                     Spacer(Modifier.height(20.dp))
 
-                    // دکمه اصلی
                     Button(
                         onClick = {
                             viewModel.diagnoseNetwork()
@@ -178,8 +176,62 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== کارت‌های دسترسی سریع ==========
+            // ========== کارت جدید: کنترل دستگاه‌ها (برجسته) ==========
             AnimatedCard(index = 1) {
+                Surface(
+                    onClick = { navController.navigate("device_control") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(8.dp, AppShapes.CardShape),
+                    shape = AppShapes.CardShape,
+                    color = Color.Transparent
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(AppGradients.ErrorGradient)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.MobileOff,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "قطع اینترنت بقیه",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                "فقط شما به اینترنت دسترسی داشته باشید",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 12.sp
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            null,
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+
+            // ========== کارت‌های دسترسی سریع ==========
+            AnimatedCard(index = 2) {
                 Text(
                     "⚡ دسترسی سریع",
                     style = MaterialTheme.typography.titleMedium,
@@ -209,7 +261,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 2) {
+            AnimatedCard(index = 3) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -233,7 +285,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 3) {
+            AnimatedCard(index = 4) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -258,7 +310,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ========== کارت مانیتورینگ ==========
-            AnimatedCard(index = 4) {
+            AnimatedCard(index = 5) {
                 GradientCard(
                     gradient = if (isMonitoring) AppGradients.SuccessGradient else AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth()
@@ -302,7 +354,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ========== دکمه پنل مودم ==========
-            AnimatedCard(index = 5) {
+            AnimatedCard(index = 6) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("modem_list") },
@@ -339,7 +391,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ========== راهنما ==========
-            AnimatedCard(index = 6) {
+            AnimatedCard(index = 7) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("guide") },
