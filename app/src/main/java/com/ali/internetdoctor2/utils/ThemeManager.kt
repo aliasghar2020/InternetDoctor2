@@ -1,7 +1,6 @@
 package com.ali.internetdoctor2.utils
 
 import android.content.Context
-import androidx.appcompat.app.AppCompatDelegate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,7 +25,6 @@ object ThemeManager {
             ThemeMode.SYSTEM
         }
         _currentTheme.value = theme
-        applyTheme(theme)
         return theme
     }
 
@@ -34,16 +32,6 @@ object ThemeManager {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_THEME, theme.name).apply()
         _currentTheme.value = theme
-        applyTheme(theme)
-    }
-
-    private fun applyTheme(theme: ThemeMode) {
-        val nightMode = when (theme) {
-            ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-            ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-            ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        }
-        AppCompatDelegate.setDefaultNightMode(nightMode)
     }
 
     fun getThemeDisplayName(theme: ThemeMode): String {
