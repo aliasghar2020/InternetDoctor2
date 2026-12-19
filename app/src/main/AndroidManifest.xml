@@ -36,6 +36,11 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
+        <!-- ✅ Receiver جدید برای تست خودکار -->
+        <receiver
+            android:name=".service.AutoTestReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -51,7 +56,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.ali.internetdoctor2.UPDATE_WIDGET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
