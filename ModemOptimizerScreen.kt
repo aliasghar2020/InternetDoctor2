@@ -41,6 +41,13 @@ fun ModemOptimizerScreen(navController: NavController) {
             )
         }
     ) { paddingValues ->
+        // ========== ✅ کارت هشدار VPN ==========
+VpnWarningCard(
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(bottom = 8.dp),
+    customMessage = "برای اتصال به مودم و اعمال تنظیمات، VPN باید خاموش باشد."
+)
         Column(
             modifier = Modifier
                 .fillMaxSize()
