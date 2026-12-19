@@ -1,5 +1,7 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.app.Activity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +33,7 @@ import com.ali.internetdoctor2.utils.ThemeManager
 @Composable
 fun SettingsScreen(navController: NavController) {
     val context = LocalContext.current
+    val activity = context as? Activity
 
     var isAutoTestEnabled by remember { mutableStateOf(AutoTestManager.isAutoTestEnabled(context)) }
     var autoTestInterval by remember { mutableStateOf(AutoTestManager.getIntervalMinutes(context)) }
@@ -63,7 +66,7 @@ fun SettingsScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== هدر ==========
+            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.BlueGradient,
@@ -84,7 +87,7 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
 
-            // ========== بخش تم ==========
+            // بخش تم
             AnimatedCard(index = 1) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -110,7 +113,6 @@ fun SettingsScreen(navController: NavController) {
                         }
                         Spacer(Modifier.height(16.dp))
 
-                        // گزینه تم روشن
                         ThemeOption(
                             icon = Icons.Default.LightMode,
                             title = "تم روشن",
@@ -119,12 +121,12 @@ fun SettingsScreen(navController: NavController) {
                             onClick = {
                                 currentTheme = ThemeManager.ThemeMode.LIGHT
                                 ThemeManager.setTheme(context, currentTheme)
+                                activity?.recreate()
                             }
                         )
 
                         Spacer(Modifier.height(8.dp))
 
-                        // گزینه تم تاریک
                         ThemeOption(
                             icon = Icons.Default.DarkMode,
                             title = "تم تاریک",
@@ -133,12 +135,12 @@ fun SettingsScreen(navController: NavController) {
                             onClick = {
                                 currentTheme = ThemeManager.ThemeMode.DARK
                                 ThemeManager.setTheme(context, currentTheme)
+                                activity?.recreate()
                             }
                         )
 
                         Spacer(Modifier.height(8.dp))
 
-                        // گزینه تم سیستم
                         ThemeOption(
                             icon = Icons.Default.AutoAwesome,
                             title = "تم سیستم",
@@ -147,13 +149,14 @@ fun SettingsScreen(navController: NavController) {
                             onClick = {
                                 currentTheme = ThemeManager.ThemeMode.SYSTEM
                                 ThemeManager.setTheme(context, currentTheme)
+                                activity?.recreate()
                             }
                         )
                     }
                 }
             }
 
-            // ========== بخش تست خودکار ==========
+            // بخش تست خودکار
             AnimatedCard(index = 2) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -220,7 +223,7 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
 
-            // ========== بخش هشدار افت کیفیت ==========
+            // بخش هشدار افت کیفیت
             AnimatedCard(index = 3) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -250,26 +253,10 @@ fun SettingsScreen(navController: NavController) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
-                                checked = isAutoTestEnabled,
-                                onCheckedChange = { enabled ->
-                                    isAutoTestEnabled = enabled
-                                    if (enabled) {
-                                        AutoTestManager.enableAutoTest(context, autoTestInterval)
-                                    } else {
-                                        AutoTestManager.disableAutoTest(context)
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = AppColors.Warning,
-                                    checkedTrackColor = AppColors.Warning.copy(alpha = 0.3f)
-                                )
-                            )
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "💡 با فعال‌سازی تست خودکار، در صورت افت کیفیت اینترنت، " +
-                            "اعلان دریافت خواهید کرد.",
+                            "💡 با فعال‌سازی تست خودکار، در صورت افت کیفیت اینترنت، اعلان دریافت خواهید کرد.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -277,7 +264,7 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
 
-            // ========== بخش درباره ==========
+            // بخش درباره
             AnimatedCard(index = 4) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,7 +290,7 @@ fun SettingsScreen(navController: NavController) {
                         }
                         Spacer(Modifier.height(12.dp))
                         InfoRow("نام", "Internet Doctor 2")
-                        InfoRow("نسخه", "2.0.0")
+                        InfoRow("نسخه", "3.0.0")
                         InfoRow("سازنده", "Ali")
                         InfoRow("زبان", "فارسی / English")
                     }
@@ -314,7 +301,7 @@ fun SettingsScreen(navController: NavController) {
         }
     }
 
-    // ========== دیالوگ انتخاب فاصله زمانی ==========
+    // دیالوگ انتخاب فاصله زمانی
     if (showIntervalDialog) {
         val intervals = listOf(15, 30, 60, 120, 180)
         AlertDialog(
@@ -374,7 +361,6 @@ fun SettingsScreen(navController: NavController) {
     }
 }
 
-// ========== گزینه تم ==========
 @Composable
 fun ThemeOption(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -389,8 +375,7 @@ fun ThemeOption(
         shape = AppShapes.CardShape,
         color = if (selected) AppColors.Primary.copy(alpha = 0.1f)
         else MaterialTheme.colorScheme.surface,
-        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, AppColors.Primary)
-        else null
+        border = if (selected) BorderStroke(2.dp, AppColors.Primary) else null
     ) {
         Row(
             modifier = Modifier
@@ -431,7 +416,6 @@ fun ThemeOption(
     }
 }
 
-// ========== ردیف اطلاعات ==========
 @Composable
 fun InfoRow(label: String, value: String) {
     Row(
