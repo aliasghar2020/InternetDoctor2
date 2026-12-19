@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.NetworkCell
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -131,6 +130,31 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                         }
                     }
                 }
+            } else if (diagnosisResult?.quality == null) {
+                AnimatedCard(index = 1) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "⚠️ ابتدا تست سرعت انجام دهید",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "لطفاً از صفحه اصلی، دکمه «شروع تشخیص خط و مودم» را بزنید تا تست سرعت انجام شود.\n\n" +
+                                "💡 نکته: برای شناسایی ISP، باید به اینترنت موبایل متصل باشید (نه WiFi).",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
             } else {
                 AnimatedCard(index = 1) {
                     Card(
@@ -149,7 +173,8 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "لطفاً ابتدا یک تست سرعت انجام دهید و مطمئن شوید به اینترنت موبایل متصل هستید.",
+                                "اپراتور شما شناسایی نشد. لطفاً مطمئن شوید به اینترنت موبایل متصل هستید (نه WiFi).\n\n" +
+                                "💡 اگر به WiFi متصل هستید، این صفحه فقط لیست ISP ها را نشان می‌دهد.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
