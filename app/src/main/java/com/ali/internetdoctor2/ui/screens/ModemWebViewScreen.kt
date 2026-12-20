@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.ui.theme.AppColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -38,7 +40,7 @@ fun ModemWebViewScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
 
-    // ✅ ✅ ✅ تبدیل tendawifi.com به IP واقعی
+    // ✅ تبدیل tendawifi.com به IP واقعی
     val actualUrl = remember(gatewayUrl) {
         when {
             gatewayUrl.contains("tendawifi") -> "http://192.168.1.1"
@@ -110,7 +112,7 @@ fun ModemWebViewScreen(
                 .padding(paddingValues)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // ✅ ✅ ✅ کارت هشدار VPN (همیشه در بالا)
+            // ✅ کارت هشدار VPN
             if (errorMessage == null) {
                 VpnWarningCard(
                     modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
