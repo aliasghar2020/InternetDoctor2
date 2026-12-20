@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.telephony.TelephonyManager
 import com.ali.internetdoctor2.data.ConnectionType
 
@@ -20,18 +19,18 @@ class NetworkInfoProvider(private val context: Context) {
     fun getConnectionType(): ConnectionType {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val network = cm.activeNetwork ?: return ConnectionType.NONE
-            val caps = cm.getNetworkCapabilities(network) ?: return ConnectionType.NONE
+            val network = cm.activeNetwork ?: return ConnectionType.UNKNOWN
+            val caps = cm.getNetworkCapabilities(network) ?: return ConnectionType.UNKNOWN
 
             when {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> ConnectionType.WIFI
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> ConnectionType.MOBILE
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> ConnectionType.VPN
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> ConnectionType.UNKNOWN
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> ConnectionType.ETHERNET
-                else -> ConnectionType.NONE
+                else -> ConnectionType.UNKNOWN
             }
         } catch (e: Exception) {
-            ConnectionType.NONE
+            ConnectionType.UNKNOWN
         }
     }
 
@@ -39,9 +38,8 @@ class NetworkInfoProvider(private val context: Context) {
         return when (getConnectionType()) {
             ConnectionType.WIFI -> "WiFi"
             ConnectionType.MOBILE -> "داده موبایل"
-            ConnectionType.VPN -> "VPN"
             ConnectionType.ETHERNET -> "اترنت"
-            ConnectionType.NONE -> "قطع"
+            else -> "قطع"
         }
     }
 
@@ -49,17 +47,15 @@ class NetworkInfoProvider(private val context: Context) {
         return when (getConnectionType()) {
             ConnectionType.WIFI -> "📶"
             ConnectionType.MOBILE -> "📱"
-            ConnectionType.VPN -> "🔒"
             ConnectionType.ETHERNET -> "🔌"
-            ConnectionType.NONE -> "❌"
+            else -> "❌"
         }
     }
 
     fun getWifiSignalStrength(): Int {
         return try {
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val wifiInfo = wifiManager.connectionInfo
-            wifiInfo.rssi
+            wifiManager.connectionInfo.rssi
         } catch (e: Exception) {
             -127
         }
@@ -78,13 +74,11 @@ class NetworkInfoProvider(private val context: Context) {
                 TelephonyManager.NETWORK_TYPE_EDGE -> "2G"
                 else -> "نامشخص"
             }
-            val isRoaming = tm.isNetworkRoaming
-
             MobileNetworkInfo(
                 operatorName = operatorName,
                 networkType = networkType,
                 signalDbm = -127,
-                isRoaming = isRoaming
+                isRoaming = tm.isNetworkRoaming
             )
         } catch (e: Exception) {
             null
