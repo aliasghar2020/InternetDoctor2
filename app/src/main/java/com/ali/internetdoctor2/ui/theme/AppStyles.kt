@@ -1,88 +1,66 @@
 package com.ali.internetdoctor2.ui.theme
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// ✅ ✅ ✅ فقط توابع کمکی - object ها در Color.kt هستند
+// ✅ ✅ ✅ همه imports در ابتدای فایل
 
 @Composable
-fun AnimatedCard(
-    index: Int,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val delay = index * 50
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(4.dp, AppShapes.CardShape),
-        content = content
-    )
+fun AnimatedCard(index: Int, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 })
+    ) {
+        content()
+    }
 }
 
 @Composable
 fun GradientCard(
     gradient: androidx.compose.ui.graphics.Brush,
     modifier: Modifier = Modifier,
-    elevation: Dp = 8.dp,
-    content: @Composable ColumnScope.() -> Unit
+    elevation: Int = 8,
+    content: @Composable () -> Unit
 ) {
     Card(
-        modifier = modifier.shadow(elevation, AppShapes.CardShape),
-        shape = AppShapes.CardShape,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = elevation.dp)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
-                .padding(16.dp),
-            content = content
-        )
+                .padding(16.dp)
+        ) {
+            content()
+        }
     }
 }
 
 @Composable
 fun IconBadge(
-    icon: ImageVector,
-    backgroundColor: Color,
-    iconColor: Color,
-    size: Dp = 40.dp
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    backgroundColor: androidx.compose.ui.graphics.Color,
+    iconColor: androidx.compose.ui.graphics.Color,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+    modifier: Modifier = Modifier
 ) {
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(backgroundColor.copy(alpha = 0.15f)),
-        contentAlignment = Alignment.Center
+            .background(backgroundColor, RoundedCornerShape(12.dp)),
+        contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
-        Icon(
+        androidx.compose.material3.Icon(
             icon,
             null,
             tint = iconColor,
@@ -90,6 +68,3 @@ fun IconBadge(
         )
     }
 }
-
-// ✅ import های لازم
-import androidx.compose.foundation.background
