@@ -24,7 +24,12 @@ data class ConnectedDevice(
 class ModemController {
     private val sessionManager = ModemSessionManager()
 
-    // ✅ تبدیل دامنه به IP (برای tendawifi.com)
+    // ✅ ✅ ✅ رمزهای پیش‌فرض رایج مودم‌های ایرانی
+    private val commonPasswords = listOf(
+        "admin", "1234", "password", "user", "12345678",
+        "admin123", "root", "1111", "0000", "1234567890"
+    )
+
     private fun resolveHost(host: String): String {
         return when {
             host.contains("tendawifi") -> "192.168.1.1"
@@ -34,7 +39,6 @@ class ModemController {
         }
     }
 
-    // ✅ حدس برند از روی host
     private fun guessBrandFromHost(host: String): String {
         return when {
             host.contains("tenda") -> "Tenda"
@@ -54,32 +58,74 @@ class ModemController {
                 return@withContext Result.failure(
                     Exception("مودم در $host پاسخ نمی‌دهد.\n\n" +
                     "💡 راه‌حل‌ها:\n" +
-                    "• IP را دستی وارد کنید: 192.168.1.1 یا 192.168.0.1\n" +
                     "• به وای‌فای مودم متصل شوید\n" +
-                    "• VPN را خاموش کنید")
+                    "• VPN را خاموش کنید\n" +
+                    "• IP را 192.168.1.1 یا 192.168.0.1 امتحان کنید")
                 )
             }
 
-            // ✅ اگر برند خالی است، از host حدس بزن
             val effectiveBrand = if (config.brand.isBlank()) guessBrandFromHost(config.ipAddress) else config.brand
+            val cfg = config.copy(ipAddress = host)
 
-            val result = when (effectiveBrand.lowercase().trim()) {
-                "tp-link", "tplink" -> connectTPLink(config.copy(ipAddress = host))
-                "d-link", "dlink" -> connectDLink2730(config.copy(ipAddress = host))
-                "zyxel" -> connectZyxel(config.copy(ipAddress = host))
-                "tenda" -> connectTenda(config.copy(ipAddress = host))
-                "huawei" -> connectHuawei(config.copy(ipAddress = host))
-                else -> connectGeneric(config.copy(ipAddress = host))
+            // ✅ مرحله ۱: اتصال با رمز وارد‌شده
+            var result = when (effectiveBrand.lowercase().trim()) {
+                "tp-link", "tplink" -> connectTPLink(cfg)
+                "d-link", "dlink" -> connectDLink2730(cfg)
+                "zyxel" -> connectZyxel(cfg)
+                "tenda" -> connectTenda(cfg)
+                "huawei" -> connectHuawei(cfg)
+                else -> connectGeneric(cfg)
             }
 
+            // ✅ ✅ ✅ مرحله ۲: اگر رمز اشتباه بود، رمزهای پیش‌فرض را امتحان کن
+            if (result.isFailure && isPasswordError(result.exceptionOrNull()?.message ?: "")) {
+                Log.d("ModemController", "Password wrong, trying common passwords")
+                for (pwd in commonPasswords) {
+                    if (pwd == config.password) continue
+                    val testCfg = cfg.copy(password = pwd)
+                    val retryResult = when (effectiveBrand.lowercase().trim()) {
+                        "tp-link", "tplink" -> connectTPLink(testCfg)
+                        "d-link", "dlink" -> connectDLink2730(testCfg)
+                        "zyxel" -> connectZyxel(testCfg)
+                        "tenda" -> connectTenda(testCfg)
+                        "huawei" -> connectHuawei(testCfg)
+                        else -> connectGeneric(testCfg)
+                    }
+                    if (retryResult.isSuccess) {
+                        return@withContext Result.success(
+                            "✅ متصل شد با رمز پیش‌فرض: $pwd\n\n" +
+                            "💡 رمز مودم شما \"$pwd\" است"
+                        )
+                    }
+                }
+                return@withContext Result.failure(
+                    Exception("هیچ‌کدام از رمزهای پیش‌فرض کار نکرد.\n\n" +
+                    "🔑 رمز مودم شما شخصی‌سازی شده است.\n\n" +
+                    "💡 راه‌حل‌ها:\n" +
+                    "• رمز را از برچسب پشت مودم بخوانید\n" +
+                    "• اگر رمز را نمی‌دانید، مودم را Reset کنید\n" +
+                    "• یا از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید")
+                )
+            }
+
+            // ✅ مرحله ۳: اگر برند خاص کار نکرد، Generic
             if (result.isFailure) {
-                val genericResult = connectGeneric(config.copy(ipAddress = host))
+                val genericResult = connectGeneric(cfg)
                 if (genericResult.isSuccess) return@withContext genericResult
             }
             result
         } catch (e: Exception) {
             Result.failure(Exception("خطا در اتصال: ${e.message}"))
         }
+    }
+
+    // ✅ تشخیص خطای رمز عبور
+    private fun isPasswordError(message: String): Boolean {
+        return message.contains("401") ||
+                message.contains("رمز", ignoreCase = true) ||
+                message.contains("password", ignoreCase = true) ||
+                message.contains("unauthorized", ignoreCase = true) ||
+                message.contains("authentication", ignoreCase = true)
     }
 
     private fun canReachModem(ip: String): Boolean {
@@ -96,7 +142,26 @@ class ModemController {
         }
     }
 
+    // ✅ ✅ ✅ Generic با چند روش لاگین
     private fun connectGeneric(config: ModemConfig): Result<String> {
+        // روش ۱: HTTP Basic Auth
+        val basicResult = tryBasicAuth(config)
+        if (basicResult.isSuccess) return basicResult
+
+        // روش ۲: فرم POST به /login
+        val formResult = tryLoginForm(config, "/login",
+            "username=${config.username}&password=${config.password}")
+        if (formResult.isSuccess) return formResult
+
+        // روش ۳: فرم POST به /index.html
+        val formResult2 = tryLoginForm(config, "/index.html",
+            "username=${config.username}&password=${config.password}")
+        if (formResult2.isSuccess) return formResult2
+
+        return basicResult // اگر همه شکست خورد، خطای Basic Auth را برگردان
+    }
+
+    private fun tryBasicAuth(config: ModemConfig): Result<String> {
         return try {
             val conn = URL("http://${config.ipAddress}/").openConnection() as HttpURLConnection
             conn.connectTimeout = 5000
@@ -109,23 +174,54 @@ class ModemController {
             conn.disconnect()
             if (code in 200..399) {
                 sessionManager.setSession("auth=$encoded", "generic_session")
-                Result.success("متصل شد به مودم (HTTP Basic Auth) ✅")
+                Result.success("متصل شد (HTTP Basic Auth) ✅")
             } else if (code == 401) {
-                Result.failure(Exception("رمز عبور اشتباه است (401)\n💡 رمز را از پشت مودم چک کنید"))
+                Result.failure(Exception("رمز عبور اشتباه است (401)"))
             } else {
-                Result.failure(Exception("مودم با کد $code پاسخ داد"))
+                Result.failure(Exception("کد $code"))
             }
         } catch (e: Exception) {
-            Result.failure(Exception("خطا در اتصال: ${e.message}"))
+            Result.failure(Exception("خطا: ${e.message}"))
         }
     }
 
+    private fun tryLoginForm(config: ModemConfig, path: String, data: String): Result<String> {
+        return try {
+            val conn = URL("http://${config.ipAddress}$path").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 4000
+            conn.readTimeout = 4000
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            conn.outputStream.write(data.toByteArray())
+            val code = conn.responseCode
+            val response = conn.inputStream.bufferedReader().readText()
+            sessionManager.extractSessionFromResponse(conn.headerFields)
+            conn.disconnect()
+            if (code == 200 && !response.contains("error", ignoreCase = true) &&
+                !response.contains("incorrect", ignoreCase = true)) {
+                sessionManager.setSession(sessionManager.getSessionCookie(), "form_session")
+                Result.success("متصل شد (فرم لاگین) ✅")
+            } else {
+                Result.failure(Exception("لاگین ناموفق"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("خطا: ${e.message}"))
+        }
+    }
+
+    // ✅ ✅ ✅ D-Link 2730U - با چند روش لاگین
     private fun connectDLink2730(config: ModemConfig): Result<String> {
         val endpoints = listOf(
             Pair("session.cgi", "ACTION=login&USERNAME=${config.username}&PASSWORD=${config.password}"),
             Pair("login.cgi", "username=${config.username}&password=${config.password}"),
-            Pair("goform/login", "login=${config.username}&password=${config.password}")
+            Pair("goform/login", "login=${config.username}&password=${config.password}"),
+            Pair("goform/Login", "username=${config.username}&password=${config.password}"),
+            Pair("html/login.html", "username=${config.username}&password=${config.password}")
         )
+
+        var saw401 = false
         for ((endpoint, data) in endpoints) {
             try {
                 val conn = URL("http://${config.ipAddress}/$endpoint").openConnection() as HttpURLConnection
@@ -136,15 +232,30 @@ class ModemController {
                 conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                 conn.outputStream.write(data.toByteArray())
                 val code = conn.responseCode
-                if (code == 200) {
-                    sessionManager.extractSessionFromResponse(conn.headerFields)
+                val response = try { conn.inputStream.bufferedReader().readText() } catch (e: Exception) { "" }
+                Log.d("ModemController", "D-Link $endpoint: code=$code")
+                sessionManager.extractSessionFromResponse(conn.headerFields)
+                if (code == 200 && (response.contains("SUCCESS", ignoreCase = true) ||
+                    response.contains("status", ignoreCase = true) ||
+                    response.contains("ok", ignoreCase = true) ||
+                    response.contains("true", ignoreCase = true) ||
+                    (response.isNotEmpty() && !response.contains("error", ignoreCase = true) &&
+                     !response.contains("fail", ignoreCase = true)))) {
                     sessionManager.setSession(sessionManager.getSessionCookie(), null)
+                    conn.disconnect()
                     return Result.success("متصل شد به D-Link ✅")
                 }
+                if (code == 401) saw401 = true
                 conn.disconnect()
             } catch (e: Exception) { }
         }
-        return connectGeneric(config)
+
+        // ✅ اگر همه endpoints شکست خورد، Generic
+        val genericResult = connectGeneric(config)
+        if (genericResult.isFailure && saw401) {
+            return Result.failure(Exception("رمز عبور اشتباه است (401)"))
+        }
+        return genericResult
     }
 
     private fun connectHuawei(config: ModemConfig): Result<String> {
@@ -157,8 +268,7 @@ class ModemController {
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             conn.outputStream.write("User=admin&Password=${config.password}&LoginType=0".toByteArray())
             sessionManager.extractSessionFromResponse(conn.headerFields)
-            val code = conn.responseCode
-            if (code == 200) {
+            if (conn.responseCode == 200) {
                 sessionManager.setSession(sessionManager.getSessionCookie(), "huawei")
                 Result.success("متصل شد به Huawei")
             } else connectGeneric(config)
@@ -169,12 +279,12 @@ class ModemController {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا متصل شوید"))
             val host = resolveHost(config.ipAddress)
+            val cfg = config.copy(ipAddress = host)
             when (config.brand.lowercase().trim()) {
-                "tp-link", "tplink" -> getTPLinkDevices(config.copy(ipAddress = host))
-                "d-link", "dlink" -> getDLinkDevices(config.copy(ipAddress = host))
-                "zyxel" -> getZyxelDevices(config.copy(ipAddress = host))
-                "tenda" -> getTendaDevices(config.copy(ipAddress = host))
-                else -> getDLinkDevices(config.copy(ipAddress = host))
+                "tp-link", "tplink" -> getTPLinkDevices(cfg)
+                "zyxel" -> getZyxelDevices(cfg)
+                "tenda" -> getTendaDevices(cfg)
+                else -> getDLinkDevices(cfg)
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -183,12 +293,12 @@ class ModemController {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا متصل شوید"))
             val host = resolveHost(config.ipAddress)
+            val cfg = config.copy(ipAddress = host)
             when (config.brand.lowercase().trim()) {
-                "tp-link", "tplink" -> enableTPLinkMacFiltering(config.copy(ipAddress = host), allowedMac)
-                "d-link", "dlink" -> enableDLinkMacFiltering(config.copy(ipAddress = host), allowedMac)
-                "zyxel" -> enableZyxelMacFiltering(config.copy(ipAddress = host), allowedMac)
-                "tenda" -> enableTendaMacFiltering(config.copy(ipAddress = host), allowedMac)
-                else -> enableDLinkMacFiltering(config.copy(ipAddress = host), allowedMac)
+                "tp-link", "tplink" -> enableTPLinkMacFiltering(cfg, allowedMac)
+                "zyxel" -> enableZyxelMacFiltering(cfg, allowedMac)
+                "tenda" -> enableTendaMacFiltering(cfg, allowedMac)
+                else -> enableDLinkMacFiltering(cfg, allowedMac)
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -197,12 +307,12 @@ class ModemController {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا متصل شوید"))
             val host = resolveHost(config.ipAddress)
+            val cfg = config.copy(ipAddress = host)
             when (config.brand.lowercase().trim()) {
-                "tp-link", "tplink" -> disableTPLinkMacFiltering(config.copy(ipAddress = host))
-                "d-link", "dlink" -> disableDLinkMacFiltering(config.copy(ipAddress = host))
-                "zyxel" -> disableZyxelMacFiltering(config.copy(ipAddress = host))
-                "tenda" -> disableTendaMacFiltering(config.copy(ipAddress = host))
-                else -> disableDLinkMacFiltering(config.copy(ipAddress = host))
+                "tp-link", "tplink" -> disableTPLinkMacFiltering(cfg)
+                "zyxel" -> disableZyxelMacFiltering(cfg)
+                "tenda" -> disableTendaMacFiltering(cfg)
+                else -> disableDLinkMacFiltering(cfg)
             }
         } catch (e: Exception) { Result.failure(e) }
     }
@@ -211,9 +321,10 @@ class ModemController {
         try {
             if (!sessionManager.isLoggedIn()) return@withContext Result.failure(Exception("ابتدا متصل شوید"))
             val host = resolveHost(config.ipAddress)
+            val cfg = config.copy(ipAddress = host)
             when (config.brand.lowercase().trim()) {
-                "tp-link", "tplink" -> optimizeTPLinkWifi(config.copy(ipAddress = host))
-                "d-link", "dlink" -> optimizeDLinkWifi(config.copy(ipAddress = host))
+                "tp-link", "tplink" -> optimizeTPLinkWifi(cfg)
+                "d-link", "dlink" -> optimizeDLinkWifi(cfg)
                 else -> Result.failure(Exception("بهینه‌سازی خودکار برای این برند پشتیبانی نمی‌شود.\n💡 از پنل مودم استفاده کنید."))
             }
         } catch (e: Exception) { Result.failure(e) }
@@ -236,7 +347,7 @@ class ModemController {
             if (json.optInt("success") == 1) {
                 sessionManager.setSession(sessionManager.getSessionCookie(), json.optJSONObject("data")?.optString("stok"))
                 Result.success("متصل شد به TP-Link")
-            } else Result.failure(Exception("رمز اشتباه است"))
+            } else Result.failure(Exception("رمز عبور اشتباه است (401)"))
         } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
@@ -324,7 +435,7 @@ class ModemController {
     }
 
     private fun getDLinkDevices(config: ModemConfig): Result<List<ConnectedDevice>> {
-        val endpoints = listOf("get_dhcp_leases.cgi", "goform/getDHCPLeases", "statusDevice.html")
+        val endpoints = listOf("get_dhcp_leases.cgi", "goform/getDHCPLeases", "statusDevice.html", "deviceinfo.html")
         for (endpoint in endpoints) {
             try {
                 val conn = URL("http://${config.ipAddress}/$endpoint").openConnection() as HttpURLConnection
@@ -341,12 +452,10 @@ class ModemController {
         return Result.failure(Exception("خطا در دریافت دستگاه‌ها - از پنل مودم استفاده کنید"))
     }
 
-    // ✅ پارسر هوشمند لیست دستگاه‌ها
     private fun parseDeviceList(response: String): List<ConnectedDevice> {
         val devices = mutableListOf<ConnectedDevice>()
         val macRegex = Regex("([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}")
         val ipRegex = Regex("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")
-        
         val lines = response.split("\n", "<tr>", "<br>")
         for (line in lines) {
             val macs = macRegex.findAll(line).map { it.value }.toList()
@@ -426,7 +535,7 @@ class ModemController {
             if (respJson.optInt("error") == 0) {
                 sessionManager.setSession(sessionManager.getSessionCookie(), respJson.optJSONObject("result")?.optString("sessionId"))
                 Result.success("متصل شد به Zyxel")
-            } else Result.failure(Exception("رمز اشتباه است"))
+            } else Result.failure(Exception("رمز عبور اشتباه است (401)"))
         } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
@@ -504,7 +613,7 @@ class ModemController {
             if (conn.responseCode == 200) {
                 sessionManager.setSession(sessionManager.getSessionCookie(), "tenda_session")
                 Result.success("متصل شد به Tenda")
-            } else Result.failure(Exception("رمز اشتباه است"))
+            } else Result.failure(Exception("رمز عبور اشتباه است (401)"))
         } catch (e: Exception) { Result.failure(Exception("خطا: ${e.message}")) }
     }
 
