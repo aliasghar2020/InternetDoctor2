@@ -259,7 +259,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ دکمه‌های اشتراک‌گذاری
+                // دکمه‌های اشتراک‌گذاری
                 AnimatedCard(index = 7) {
                     Button(
                         onClick = {
@@ -533,6 +533,7 @@ fun ConnectionStatusCard(viewModel: MainViewModel) {
                 Text("🔌 وضعیت اتصال", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
+            // ✅ ✅ ✅ استفاده از InfoRow تعریف‌شده در SettingsScreen.kt
             InfoRow("نوع اتصال", networkInfoProvider.getConnectionTypeName())
             if (mobileInfo != null) {
                 InfoRow("اپراتور", mobileInfo.operatorName)
@@ -556,13 +557,4 @@ fun SuggestionRow(label: String, value: String) {
     }
 }
 
-@Composable
-fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-    }
-}
+// ✅ ✅ ✅ تابع InfoRow حذف شد - از SettingsScreen.kt استفاده می‌شود
