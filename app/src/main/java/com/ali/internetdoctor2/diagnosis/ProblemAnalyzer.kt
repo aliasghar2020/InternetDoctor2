@@ -24,7 +24,6 @@ class ProblemAnalyzer(private val context: Context) {
     suspend fun analyzeNetwork(server: TestServer = TestServer.GOOGLE_DNS): DiagnosisResult =
         withContext(Dispatchers.IO) {
             try {
-                // ✅ ✅ ✅ پیش‌تست: بررسی اتصال به اینترنت
                 val connectivity = checkConnectivity()
                 if (!connectivity.isConnected) {
                     return@withContext DiagnosisResult(
@@ -60,7 +59,6 @@ class ProblemAnalyzer(private val context: Context) {
             }
         }
 
-    // ✅ ✅ ✅ پیش‌تست اتصال به اینترنت
     private data class ConnectivityCheck(
         val isConnected: Boolean,
         val isVpnActive: Boolean,
@@ -190,13 +188,10 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ دانلود: ۳ روش مختلف برای اطمینان از نتیجه
     private fun measureDownloadRobust(): Double {
-        // روش ۱: socket خام با IP های مستقیم (بدون DNS)
         val rawSpeed = measureDownloadRawSocket()
         if (rawSpeed > 0) return rawSpeed
 
-        // روش ۲: HTTP با سرورهای ایرانی
         val iranUrls = listOf(
             "https://www.aparat.com" to 10_000L,
             "https://www.divar.ir" to 10_000L,
@@ -209,7 +204,6 @@ class ProblemAnalyzer(private val context: Context) {
             if (speed > 0) return speed
         }
 
-        // روش ۳: CDN های جهانی
         val globalUrls = listOf(
             "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" to 100_000L,
             "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" to 100_000L,
@@ -225,7 +219,6 @@ class ProblemAnalyzer(private val context: Context) {
         return 0.0
     }
 
-    // ✅ ✅ ✅ socket خام - بدون DNS، بدون HTTPS
     private fun measureDownloadRawSocket(): Double {
         val servers = listOf(
             Triple("178.216.249.133", 80, "digikala"),
@@ -343,7 +336,6 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ ارزیابی کیفیت با توجه به نوع اتصال
     private fun evaluateQuality(
         quality: LineQuality,
         server: TestServer,
@@ -366,7 +358,6 @@ class ProblemAnalyzer(private val context: Context) {
                 append("• نوع شبکه: ${mobileInfo.networkType}\n")
                 if (mobileInfo.isRoaming) append("• ⚠️ Roaming فعال است\n")
             }
-            // ✅ ✅ ✅ نمایش هشدار VPN
             if (connectivity.isVpnActive) {
                 append("\n⚠️ **VPN روشن است** - نتایج ممکن است دقیق نباشند\n")
             }
