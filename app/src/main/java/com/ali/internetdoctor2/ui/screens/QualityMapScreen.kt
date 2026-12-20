@@ -14,7 +14,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.AddLocation
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +37,7 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.LocationTestRepository
 import com.ali.internetdoctor2.data.LocationTestResult
 import com.ali.internetdoctor2.ui.theme.*
+import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -239,7 +246,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
             } else {
                 locationTests.reversed().forEachIndexed { index, test ->
                     AnimatedCard(index = index + 6) {
-                        // ✅ ✅ ✅ کلیک روی کارت برای باز کردن نقشه
                         LocationTestCard(
                             test = test,
                             onClick = {
@@ -259,7 +265,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ باز کردن Google Maps با موقعیت
 private fun openMap(context: Context, latitude: Double, longitude: Double) {
     try {
         val uri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude")
@@ -268,13 +273,11 @@ private fun openMap(context: Context, latitude: Double, longitude: Double) {
         if (intent.resolveActivity(context.packageManager) != null) {
             context.startActivity(intent)
         } else {
-            // fallback به مرورگر
             val webUri = Uri.parse("https://www.google.com/maps/@$latitude,$longitude,15z")
             val webIntent = Intent(Intent.ACTION_VIEW, webUri)
             context.startActivity(webIntent)
         }
     } catch (e: Exception) {
-        // fallback نهایی
         val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$latitude,$longitude")
         val webIntent = Intent(Intent.ACTION_VIEW, webUri)
         context.startActivity(webIntent)
@@ -296,16 +299,19 @@ fun LocationTestCard(test: LocationTestResult, onClick: () -> Unit) {
     val gradient = if (test.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
 
-    GradientCard(
-        gradient = gradient,
+    Surface(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .elevation(6.dp)
-            .clickable { onClick() },
-        elevation = 6.dp
+            .shadow(6.dp, AppShapes.CardShape),
+        shape = AppShapes.CardShape,
+        color = Color.Transparent
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -321,13 +327,6 @@ fun LocationTestCard(test: LocationTestResult, onClick: () -> Unit) {
                 Text("${String.format("%.1f", test.downloadSpeed)} Mbps", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
             }
         }
-        // ✅ آیکون نقشه در گوشه
-        Icon(
-            Icons.Default.Map,
-            null,
-            tint = Color.White.copy(alpha = 0.6f),
-            modifier = Modifier.size(24.dp).align(Alignment.End)
-        )
     }
 }
 
