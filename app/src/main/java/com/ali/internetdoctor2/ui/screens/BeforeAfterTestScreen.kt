@@ -19,12 +19,15 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.LineQuality
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BeforeAfterTestScreen(viewModel: MainViewModel, navController: NavController) {
     val beforeResult by viewModel.diagnosisResult.collectAsState()
-    
+    val scope = rememberCoroutineScope()
+
     var afterResult by remember { mutableStateOf<LineQuality?>(null) }
     var isTestingAfter by remember { mutableStateOf(false) }
 
@@ -94,7 +97,7 @@ fun BeforeAfterTestScreen(viewModel: MainViewModel, navController: NavController
                             Text("🔴 تست قبل از بهینه‌سازی", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(12.dp))
-                        
+
                         if (beforeResult?.quality != null) {
                             val q = beforeResult!!.quality!!
                             ComparisonRow("پینگ", "${q.pingMs} ms")
@@ -123,13 +126,16 @@ fun BeforeAfterTestScreen(viewModel: MainViewModel, navController: NavController
             AnimatedCard(index = 2) {
                 Button(
                     onClick = {
-                        isTestingAfter = true
-                        viewModel.diagnoseNetwork()
-                        // صبر برای نتیجه
-                        kotlinx.coroutines.GlobalScope.launch {
-                            kotlinx.coroutines.delay(15000)
-                            isTestingAfter = false
-                            afterResult = viewModel.diagnosisResult.value?.quality
+                        if (beforeResult?.quality != null) {
+                            isTestingAfter = true
+                            // ✅ ✅ ✅ استفاده از scope.launch به جای GlobalScope
+                            scope.launch {
+                                viewModel.diagnoseNetwork()
+                                // صبر برای نتیجه
+                                delay(15000)
+                                isTestingAfter = false
+                                afterResult = viewModel.diagnosisResult.value?.quality
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -189,10 +195,10 @@ fun BeforeAfterTestScreen(viewModel: MainViewModel, navController: NavController
                         ) {
                             Text("📈 نتیجه مقایسه", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            
+
                             val before = beforeResult!!.quality!!
                             val after = afterResult!!
-                            
+
                             ComparisonResultRow("پینگ", before.pingMs, after.pingMs, "ms", lowerIsBetter = true)
                             ComparisonResultRow("دانلود", before.downloadSpeedMbps, after.downloadSpeedMbps, "Mbps", lowerIsBetter = false)
                             ComparisonResultRow("آپلود", before.uploadSpeedMbps, after.uploadSpeedMbps, "Mbps", lowerIsBetter = false)
@@ -224,7 +230,7 @@ fun ComparisonResultRow(label: String, before: Number, after: Number, unit: Stri
     val improved = if (lowerIsBetter) after.toDouble() < before.toDouble() else after.toDouble() > before.toDouble()
     val change = after.toDouble() - before.toDouble()
     val changePercent = if (before.toDouble() != 0.0) (change / before.toDouble()) * 100 else 0.0
-    
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
