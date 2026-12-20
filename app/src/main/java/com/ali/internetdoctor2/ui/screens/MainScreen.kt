@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
-    val isMonitoring by viewModel.isMonitoring.collectAsState()
     val isAutoTestEnabled by viewModel.isAutoTestEnabled.collectAsState()
 
     Scaffold(
@@ -53,24 +52,13 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 .background(AppGradients.BlueGradient),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Default.Shield,
-                                null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            "دکتر اینترنت",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
+                        Text("دکتر اینترنت", fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                ),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 actions = {
                     IconButton(onClick = { navController.navigate("settings") }) {
                         Icon(Icons.Default.Settings, "تنظیمات", tint = AppColors.Primary)
@@ -151,13 +139,13 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 IpInfoCard(viewModel = viewModel, navController = navController)
             }
 
-            // هشدار VPN
+            // ========== هشدار VPN ==========
             VpnWarningCard(
                 modifier = Modifier.fillMaxWidth(),
                 customMessage = "VPN نتایج تست سرعت را خراب می‌کند و دسترسی به مودم را مسدود می‌کند."
             )
 
-            // تست خودکار
+            // ========== تست خودکار ==========
             if (isAutoTestEnabled) {
                 AnimatedCard(index = 2) {
                     GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth()) {
@@ -173,7 +161,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // قطع اینترنت بقیه
+            // ========== قطع اینترنت بقیه ==========
             AnimatedCard(index = 3) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
@@ -201,7 +189,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // دسترسی سریع
+            // ========== دسترسی سریع ==========
             AnimatedCard(index = 4) {
                 Text("⚡ دسترسی سریع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -239,36 +227,10 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // مانیتورینگ
-            AnimatedCard(index = 9) {
-                GradientCard(
-                    gradient = if (isMonitoring) AppGradients.SuccessGradient else AppGradients.BlueGradient,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(
-                            icon = if (isMonitoring) Icons.Default.CheckCircle else Icons.Default.MonitorHeart,
-                            backgroundColor = Color.White, iconColor = Color.White, size = 44.dp
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(if (isMonitoring) "مانیتورینگ فعال است" else "مانیتورینگ پس‌زمینه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(if (isMonitoring) "در حال نظارت بر شبکه شما..." else "نظارت خودکار بر کیفیت اینترنت", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                        }
-                        Switch(
-                            checked = isMonitoring,
-                            onCheckedChange = { viewModel.toggleMonitoring() },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White, checkedTrackColor = Color.White.copy(alpha = 0.3f),
-                                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color.White.copy(alpha = 0.2f)
-                            )
-                        )
-                    }
-                }
-            }
+            // ✅ ✅ ✅ کارت مانیتورینگ پس‌زمینه حذف شد
 
-            // پنل مودم
-            AnimatedCard(index = 10) {
+            // ========== پنل مودم ==========
+            AnimatedCard(index = 9) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("modem_list") },
@@ -287,8 +249,8 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // راهنما
-            AnimatedCard(index = 11) {
+            // ========== راهنما ==========
+            AnimatedCard(index = 10) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("guide") },
@@ -311,7 +273,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== ✅ کامپوننت کارت IP ==========
+// ========== کارت IP ==========
 @Composable
 fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
@@ -360,7 +322,6 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
                     )
                 }
             }
-            // دکمه کپی
             IconButton(
                 onClick = {
                     ipInfo?.let { info ->
@@ -395,16 +356,10 @@ fun QuickActionCard(
         color = Color.Transparent
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(gradient)
-                .padding(16.dp)
+            modifier = Modifier.fillMaxWidth().background(gradient).padding(16.dp)
         ) {
             Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.25f)),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
