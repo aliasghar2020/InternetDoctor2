@@ -37,16 +37,21 @@ class IpInfoManager(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /**
-     * ✅ ✅ ✅ دریافت IP از سرورهای جایگزین که در ایران کار می‌کنند
+     * ✅ ✅ ✅ دریافت IP با پشتیبانی کامل IPv6 و IPv4
      */
     suspend fun getIpInfo(): IpInfo = withContext(Dispatchers.IO) {
-        // ✅ سرورهای جایگزین به ترتیب اولویت
+        // ✅ سرورهای IPv6-compatible به ترتیب اولویت
         val urls = listOf(
-            "https://ip-api.com/json/?fields=status,message,country,regionName,city,lat,lon,isp,org,query",
-            "https://api.ip.sb/geoip",
+            // IPv6 و IPv4
+            "https://api64.ipify.org?format=json",
+            "https://api.ipify.org?format=json",
+            // IPv6-only
+            "https://api6.ipify.org?format=json",
+            // سرویس‌های کامل با اطلاعات ISP
             "https://ipinfo.io/json",
             "https://ipapi.co/json/",
-            "https://api.my-ip.io/v2/ip.json"
+            "https://api.my-ip.io/v2/ip.json",
+            "https://ip-api.com/json/?fields=status,message,country,regionName,city,lat,lon,isp,org,query"
         )
 
         var ip = "نامشخص"
@@ -59,71 +64,114 @@ class IpInfoManager(private val context: Context) {
 
         for (url in urls) {
             try {
+                Log.d("IpInfoManager", "Trying: $url")
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                conn.setRequestProperty("Accept", "application/json")
+                
                 val response = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
 
-                Log.d("IpInfoManager", "Response from $url: $response")
+                Log.d("IpInfoManager", "Response: $response")
 
-                if (url.contains("ip-api.com")) {
-                    val json = JSONObject(response)
-                    if (json.optString("status") == "success") {
-                        ip = json.optString("query", ip)
-                        isp = json.optString("isp", isp)
+                when {
+                    url.contains("ipify") -> {
+                        val json = JSONObject(response)
+                        ip = json.optString("ip", ip)
+                        Log.d("IpInfoManager", "Got IP: $ip")
+                    }
+                    url.contains("ipinfo") -> {
+                        val json = JSONObject(response)
+                        ip = json.optString("ip", ip)
+                        isp = json.optString("org", isp)
                         city = json.optString("city", city)
                         country = json.optString("country", country)
                         org = json.optString("org", org)
-                        lat = json.optDouble("lat", 0.0)
-                        lng = json.optDouble("lon", 0.0)
+                        val loc = json.optString("loc", "")
+                        if (loc.contains(",")) {
+                            val parts = loc.split(",")
+                            lat = parts[0].toDoubleOrNull() ?: 0.0
+                            lng = parts[1].toDoubleOrNull() ?: 0.0
+                        }
+                        Log.d("IpInfoManager", "ipinfo: ip=$ip, city=$city, country=$country")
                     }
-                } else if (url.contains("ip.sb")) {
-                    val json = JSONObject(response)
-                    ip = json.optString("ip", ip)
-                    isp = json.optString("isp", isp)
-                    city = json.optString("city", city)
-                    country = json.optString("country", country)
-                    org = json.optString("organization", org)
-                    lat = json.optDouble("latitude", 0.0)
-                    lng = json.optDouble("longitude", 0.0)
-                } else if (url.contains("ipinfo")) {
-                    val json = JSONObject(response)
-                    ip = json.optString("ip", ip)
-                    isp = json.optString("org", isp)
-                    city = json.optString("city", city)
-                    country = json.optString("country", country)
-                    org = json.optString("org", org)
-                    val loc = json.optString("loc", "")
-                    if (loc.contains(",")) {
-                        val parts = loc.split(",")
-                        lat = parts[0].toDoubleOrNull() ?: 0.0
-                        lng = parts[1].toDoubleOrNull() ?: 0.0
+                    url.contains("ipapi.co") -> {
+                        val json = JSONObject(response)
+                        ip = json.optString("ip", ip)
+                        isp = json.optString("org", isp)
+                        city = json.optString("city", city)
+                        country = json.optString("country_name", country)
+                        org = json.optString("org", org)
+                        lat = json.optDouble("latitude", 0.0)
+                        lng = json.optDouble("longitude", 0.0)
                     }
-                } else if (url.contains("ipapi.co")) {
-                    val json = JSONObject(response)
-                    ip = json.optString("ip", ip)
-                    isp = json.optString("org", isp)
-                    city = json.optString("city", city)
-                    country = json.optString("country_name", country)
-                    org = json.optString("org", org)
-                    lat = json.optDouble("latitude", 0.0)
-                    lng = json.optDouble("longitude", 0.0)
-                } else if (url.contains("my-ip")) {
-                    val json = JSONObject(response)
-                    ip = json.optString("ip", ip)
+                    url.contains("my-ip") -> {
+                        val json = JSONObject(response)
+                        ip = json.optString("ip", ip)
+                        val ipObj = json.optJSONObject("ip")
+                        if (ipObj != null) {
+                            ip = ipObj.optString("address", ip)
+                            isp = ipObj.optString("isp", isp)
+                            city = ipObj.optString("city", city)
+                            country = ipObj.optString("country", country)
+                        }
+                    }
+                    url.contains("ip-api.com") -> {
+                        val json = JSONObject(response)
+                        if (json.optString("status") == "success") {
+                            ip = json.optString("query", ip)
+                            isp = json.optString("isp", isp)
+                            city = json.optString("city", city)
+                            country = json.optString("country", country)
+                            org = json.optString("org", org)
+                            lat = json.optDouble("lat", 0.0)
+                            lng = json.optDouble("lon", 0.0)
+                        }
+                    }
                 }
 
-                if (ip != "نامشخص") break
+                // ✅ اگر IP گرفتیم، ادامه بده برای گرفتن اطلاعات بیشتر
+                if (ip != "نامشخص") {
+                    // اگر اطلاعات ISP هنوز نامشخص است، سرویس بعدی را امتحان کن
+                    if (isp != "نامشخص" && city != "نامشخص") {
+                        break
+                    }
+                }
             } catch (e: Exception) {
                 Log.d("IpInfoManager", "Failed: ${e.message}")
                 continue
             }
         }
 
+        // ✅ اگر هنوز اطلاعات ناقص است، از سرویس‌های تکمیلی استفاده کن
+        if (isp == "نامشخص" || city == "نامشخص") {
+            try {
+                val conn = URL("https://ipinfo.io/$ip/json").openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                val response = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val json = JSONObject(response)
+                if (isp == "نامشخص") isp = json.optString("org", "نامشخص")
+                if (city == "نامشخص") city = json.optString("city", "نامشخص")
+                if (country == "نامشخص") country = json.optString("country", "نامشخص")
+                val loc = json.optString("loc", "")
+                if (loc.contains(",")) {
+                    val parts = loc.split(",")
+                    lat = parts[0].toDoubleOrNull() ?: 0.0
+                    lng = parts[1].toDoubleOrNull() ?: 0.0
+                }
+            } catch (e: Exception) {
+                Log.d("IpInfoManager", "Fallback failed: ${e.message}")
+            }
+        }
+
         // ✅ ذخیره در SharedPreferences
         saveIpInfo(ip, isp, city, country, org, lat, lng)
+
+        Log.d("IpInfoManager", "Final: ip=$ip, isp=$isp, city=$city, country=$country")
 
         IpInfo(ip, isp, city, country, org, lat, lng)
     }
