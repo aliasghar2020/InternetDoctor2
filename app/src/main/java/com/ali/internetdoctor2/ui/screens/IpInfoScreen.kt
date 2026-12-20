@@ -96,7 +96,7 @@ fun IpInfoScreen(navController: NavController) {
                 GradientCard(
                     gradient = AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth(),
-                    elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
+                    elevation = 12.dp
                 ) {
                     Text(
                         "🌐 اطلاعات IP شما",
@@ -143,7 +143,7 @@ fun IpInfoScreen(navController: NavController) {
                     GradientCard(
                         gradient = if (ipType == "IPv6") AppGradients.PurpleGradient else AppGradients.SuccessGradient,
                         modifier = Modifier.fillMaxWidth(),
-                        elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
+                        elevation = 12.dp
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -303,16 +303,5 @@ fun IpInfoScreen(navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-@Composable
-fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
