@@ -3,15 +3,21 @@ package com.ali.internetdoctor2.ui.theme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-// ✅ ✅ ✅ همه imports در ابتدای فایل
 
 @Composable
 fun AnimatedCard(index: Int, content: @Composable () -> Unit) {
@@ -25,15 +31,14 @@ fun AnimatedCard(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 fun GradientCard(
-    gradient: androidx.compose.ui.graphics.Brush,
+    gradient: Brush,
     modifier: Modifier = Modifier,
-    elevation: Int = 8,
+    elevation: Dp = 8.dp,
     content: @Composable () -> Unit
 ) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = elevation.dp)
+        modifier = modifier.shadow(elevation, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp)
     ) {
         Box(
             modifier = Modifier
@@ -48,19 +53,19 @@ fun GradientCard(
 
 @Composable
 fun IconBadge(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    backgroundColor: androidx.compose.ui.graphics.Color,
-    iconColor: androidx.compose.ui.graphics.Color,
-    size: androidx.compose.ui.unit.Dp = 40.dp,
+    icon: ImageVector,
+    backgroundColor: Color,
+    iconColor: Color,
+    size: Dp = 40.dp,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .size(size)
             .background(backgroundColor, RoundedCornerShape(12.dp)),
-        contentAlignment = androidx.compose.ui.Alignment.Center
+        contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             icon,
             null,
             tint = iconColor,
