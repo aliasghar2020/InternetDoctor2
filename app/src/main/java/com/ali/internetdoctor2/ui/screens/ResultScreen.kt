@@ -31,8 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.diagnosis.AiProblemDetector
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.PdfReportGenerator
+import com.ali.internetdoctor2.utils.ResultImageGenerator
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlin.math.roundToInt
 
@@ -43,6 +45,17 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val pdfFile by viewModel.pdfFile.collectAsState()
     val pdfMessage by viewModel.pdfMessage.collectAsState()
     val context = LocalContext.current
+
+    // ✅ تشخیص AI
+    val aiDiagnosis = remember(result) {
+        result?.quality?.let { q ->
+            val provider = com.ali.internetdoctor2.network.NetworkInfoProvider(context)
+            val connType = provider.getConnectionType()
+            val isVpn = provider.isVpnActive()
+            val signal = provider.getWifiSignalStrength()
+            AiProblemDetector().analyze(q, connType, isVpn, signal)
+        } ?: emptyList()
+    }
 
     LaunchedEffect(pdfMessage) {
         pdfMessage?.let {
@@ -88,7 +101,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // هدر با گیج دایره‌ای امتیاز
+                // هدر با گیج
                 AnimatedCard(index = 0) {
                     GradientCard(
                         gradient = if (diagnosis.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient,
@@ -217,13 +230,43 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
+                // ✅ ✅ ✅ بخش تشخیص AI
+                if (aiDiagnosis.isNotEmpty()) {
+                    AnimatedCard(index = 4) {
+                        GradientCard(gradient = AppGradients.PurpleGradient, modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "🤖 تشخیص هوشمند مشکل",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "بر اساس ${aiDiagnosis.size} الگوی هوشمند",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    aiDiagnosis.forEachIndexed { i, diag ->
+                        AnimatedCard(index = 5 + i) {
+                            AiDiagnosisCard(diagnosis = diag, index = i)
+                        }
+                    }
+                }
+
                 // کارت وضعیت اتصال
-                AnimatedCard(index = 4) {
+                AnimatedCard(index = 10) {
                     ConnectionStatusCard(viewModel = viewModel)
                 }
 
                 // خلاصه
-                AnimatedCard(index = 5) {
+                AnimatedCard(index = 11) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
@@ -243,7 +286,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
 
                 // پیشنهاد بهینه‌سازی
                 diagnosis.suggestedSettings?.let { s ->
-                    AnimatedCard(index = 6) {
+                    AnimatedCard(index = 12) {
                         GradientCard(gradient = AppGradients.WarningGradient, modifier = Modifier.fillMaxWidth()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(28.dp))
@@ -259,8 +302,33 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // دکمه‌های اشتراک‌گذاری
-                AnimatedCard(index = 7) {
+                // ✅ ✅ ✅ دکمه ساخت تصویر نتایج
+                AnimatedCard(index = 13) {
+                    Button(
+                        onClick = {
+                            try {
+                                val file = ResultImageGenerator.generateResultImage(context, diagnosis)
+                                if (file != null) {
+                                    ResultImageGenerator.shareImage(context, file)
+                                } else {
+                                    Toast.makeText(context, "❌ خطا در ساخت تصویر", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "❌ خطا: ${e.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Pink, contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Default.CameraAlt, null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("📸 ساخت تصویر برای اینستاگرام", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // دکمه اشتراک‌گذاری متن
+                AnimatedCard(index = 14) {
                     Button(
                         onClick = {
                             val shareText = buildString {
@@ -281,11 +349,11 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     ) {
                         Icon(Icons.Default.Share, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
-                        Text("اشتراک‌گذاری نتایج", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("اشتراک‌گذاری متنی", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                AnimatedCard(index = 8) {
+                AnimatedCard(index = 15) {
                     Button(
                         onClick = { viewModel.exportPdf(diagnosis) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -298,7 +366,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                AnimatedCard(index = 9) {
+                AnimatedCard(index = 16) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(
                             onClick = { navController.popBackStack() },
@@ -318,7 +386,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 Spacer(Modifier.height(16.dp))
             }
         } ?: run {
-            // صفحه لودینگ
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val infinite = rememberInfiniteTransition(label = "load")
@@ -513,7 +580,6 @@ fun MetricCard(
 fun ConnectionStatusCard(viewModel: MainViewModel) {
     val context = LocalContext.current
     val networkInfoProvider = remember { com.ali.internetdoctor2.network.NetworkInfoProvider(context) }
-    val connectionType = remember { networkInfoProvider.getConnectionType() }
     val mobileInfo = remember { networkInfoProvider.getMobileNetworkInfo() }
 
     Card(
@@ -533,7 +599,6 @@ fun ConnectionStatusCard(viewModel: MainViewModel) {
                 Text("🔌 وضعیت اتصال", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
-            // ✅ ✅ ✅ استفاده از InfoRow تعریف‌شده در SettingsScreen.kt
             InfoRow("نوع اتصال", networkInfoProvider.getConnectionTypeName())
             if (mobileInfo != null) {
                 InfoRow("اپراتور", mobileInfo.operatorName)
@@ -556,5 +621,3 @@ fun SuggestionRow(label: String, value: String) {
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
-
-// ✅ ✅ ✅ تابع InfoRow حذف شد - از SettingsScreen.kt استفاده می‌شود
