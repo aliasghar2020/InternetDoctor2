@@ -96,12 +96,11 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== هدر گرادیانی ==========
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.HeroGradient,
                     modifier = Modifier.fillMaxWidth(),
-                    elevation = 12.dp
+                    elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -176,21 +175,18 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== کارت IP عمومی ==========
             AnimatedCard(index = 1) {
                 IpInfoCard(viewModel = viewModel, navController = navController)
             }
 
-            // ========== هشدار VPN ==========
             VpnWarningCard(
                 modifier = Modifier.fillMaxWidth(),
                 customMessage = "VPN نتایج تست سرعت را خراب می‌کند و دسترسی به مودم را مسدود می‌کند."
             )
 
-            // ========== تست خودکار ==========
             if (isAutoTestEnabled) {
                 AnimatedCard(index = 2) {
-                    GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth()) {
+                    GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth(), elevation = 8.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Schedule, null, tint = Color.White, modifier = Modifier.size(28.dp))
                             Spacer(Modifier.width(10.dp))
@@ -207,7 +203,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== قطع اینترنت بقیه ==========
             AnimatedCard(index = 3) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
@@ -244,7 +239,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع - ردیف ۱ ==========
             AnimatedCard(index = 4) {
                 Text("⚡ دسترسی سریع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -268,7 +262,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع - ردیف ۲ ==========
             AnimatedCard(index = 5) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -290,7 +283,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع - ردیف ۳ ==========
             AnimatedCard(index = 6) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -312,7 +304,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع - ردیف ۴ ==========
             AnimatedCard(index = 7) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -334,7 +325,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع - ردیف ۵ ==========
             AnimatedCard(index = 8) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -356,7 +346,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== ✅ قابلیت‌های جدید - ردیف ۶ ==========
             AnimatedCard(index = 9) {
                 Text("🆕 قابلیت‌های جدید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -380,7 +369,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== قابلیت‌های جدید - ردیف ۷ ==========
             AnimatedCard(index = 10) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -402,7 +390,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== مقایسه قبل و بعد ==========
             AnimatedCard(index = 11) {
                 Surface(
                     onClick = { navController.navigate("before_after") },
@@ -433,7 +420,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== پنل مودم ==========
             AnimatedCard(index = 12) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -464,7 +450,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== راهنما ==========
             AnimatedCard(index = 13) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -499,7 +484,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== کارت IP عمومی ==========
 @Composable
 fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
@@ -577,7 +561,6 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== کارت دسترسی سریع ==========
 @Composable
 fun QuickActionCard(
     icon: ImageVector,
