@@ -1,5 +1,9 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,12 +24,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.network.IpInfoManager
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +87,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر گرادیانی
+            // ========== هدر گرادیانی ==========
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.HeroGradient,
@@ -139,6 +146,11 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ========== ✅ کارت IP عمومی ==========
+            AnimatedCard(index = 1) {
+                IpInfoCard(viewModel = viewModel, navController = navController)
+            }
+
             // هشدار VPN
             VpnWarningCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,7 +159,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
 
             // تست خودکار
             if (isAutoTestEnabled) {
-                AnimatedCard(index = 1) {
+                AnimatedCard(index = 2) {
                     GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Schedule, null, tint = Color.White, modifier = Modifier.size(28.dp))
@@ -162,7 +174,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // قطع اینترنت بقیه
-            AnimatedCard(index = 2) {
+            AnimatedCard(index = 3) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
                     modifier = Modifier.fillMaxWidth().shadow(8.dp, AppShapes.CardShape),
@@ -190,7 +202,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // دسترسی سریع
-            AnimatedCard(index = 3) {
+            AnimatedCard(index = 4) {
                 Text("⚡ دسترسی سریع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -199,30 +211,28 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            AnimatedCard(index = 4) {
+            AnimatedCard(index = 5) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(icon = Icons.Default.Settings, title = "بهینه‌ساز", subtitle = "تنظیمات مودم", gradient = AppGradients.BlueGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("modem_optimizer") })
                     QuickActionCard(icon = Icons.Default.ShowChart, title = "نمودار", subtitle = "روند کیفیت", gradient = AppGradients.SuccessGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("chart") })
                 }
             }
 
-            AnimatedCard(index = 5) {
+            AnimatedCard(index = 6) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(icon = Icons.Default.History, title = "تاریخچه", subtitle = "تست‌های قبلی", gradient = AppGradients.WarningGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("history") })
                     QuickActionCard(icon = Icons.Default.LocationOn, title = "سرورها", subtitle = "انتخاب تست", gradient = AppGradients.PinkGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("server_map") })
                 }
             }
 
-            // مقایسه ISP و نقشه کیفیت
-            AnimatedCard(index = 6) {
+            AnimatedCard(index = 7) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(icon = Icons.Default.CompareArrows, title = "مقایسه ISP", subtitle = "مقایسه با دیگران", gradient = AppGradients.PurpleGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("isp_comparison") })
                     QuickActionCard(icon = Icons.Default.Map, title = "نقشه کیفیت", subtitle = "موقعیت تست‌ها", gradient = AppGradients.TealGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("quality_map") })
                 }
             }
 
-            // تست امنیت و نسخه Pro
-            AnimatedCard(index = 7) {
+            AnimatedCard(index = 8) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(icon = Icons.Default.Shield, title = "تست امنیت", subtitle = "بررسی امنیت شبکه", gradient = AppGradients.ErrorGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("security_test") })
                     QuickActionCard(icon = Icons.Default.Star, title = "نسخه Pro", subtitle = "ویژگی‌های پیشرفته", gradient = AppGradients.WarningGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("pro_features") })
@@ -230,7 +240,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // مانیتورینگ
-            AnimatedCard(index = 8) {
+            AnimatedCard(index = 9) {
                 GradientCard(
                     gradient = if (isMonitoring) AppGradients.SuccessGradient else AppGradients.BlueGradient,
                     modifier = Modifier.fillMaxWidth()
@@ -241,93 +251,4 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             backgroundColor = Color.White, iconColor = Color.White, size = 44.dp
                         )
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(if (isMonitoring) "مانیتورینگ فعال است" else "مانیتورینگ پس‌زمینه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(if (isMonitoring) "در حال نظارت بر شبکه شما..." else "نظارت خودکار بر کیفیت اینترنت", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                        }
-                        Switch(
-                            checked = isMonitoring,
-                            onCheckedChange = { viewModel.toggleMonitoring() },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White, checkedTrackColor = Color.White.copy(alpha = 0.3f),
-                                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color.White.copy(alpha = 0.2f)
-                            )
-                        )
-                    }
-                }
-            }
-
-            // پنل مودم
-            AnimatedCard(index = 9) {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { navController.navigate("modem_list") },
-                    shape = AppShapes.CardShape,
-                    border = BorderStroke(2.dp, AppColors.Primary.copy(alpha = 0.3f))
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(icon = Icons.Default.Language, backgroundColor = AppColors.Primary, iconColor = AppColors.Primary)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("پنل مودم", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("دسترسی سریع به تنظیمات مودم", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            // راهنما
-            AnimatedCard(index = 10) {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { navController.navigate("guide") },
-                    shape = AppShapes.CardShape
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(icon = Icons.Default.HelpOutline, backgroundColor = AppColors.Warning, iconColor = AppColors.Warning)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("راهنمای برنامه", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("آموزش مفاهیم شبکه", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-fun QuickActionCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    gradient: Brush,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.shadow(6.dp, AppShapes.CardShape),
-        shape = AppShapes.CardShape,
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().background(gradient).padding(16.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
-        }
-    }
-}
+                        Column(modifier =
