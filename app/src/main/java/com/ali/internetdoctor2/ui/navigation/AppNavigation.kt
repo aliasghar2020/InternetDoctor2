@@ -38,7 +38,6 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         composable("modem_list", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
             ModemListScreen(navController = navController)
         }
-        // ✅ ✅ ✅ رفع crash: decode امن
         composable(
             route = "modem_panel/{url}",
             arguments = listOf(navArgument("url") {
@@ -83,6 +82,10 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         }
         composable("pro_features", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
             ProFeaturesScreen(navController = navController)
+        }
+        // ✅ ✅ ✅ مسیر جدید: IP من
+        composable("ip_info", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+            IpInfoScreen(navController = navController)
         }
     }
 }
