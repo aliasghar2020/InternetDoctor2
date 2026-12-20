@@ -88,7 +88,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // ✅ ✅ ✅ هدر با گیج دایره‌ای امتیاز
+                // هدر با گیج دایره‌ای امتیاز
                 AnimatedCard(index = 0) {
                     GradientCard(
                         gradient = if (diagnosis.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient,
@@ -141,7 +141,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 }
 
                 quality?.let { q ->
-                    // ✅ ✅ ✅ کارت‌های آماری با نوار پیشرفت
                     AnimatedCard(index = 1) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             MetricCard(
@@ -218,12 +217,12 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ ✅ ✅ کارت وضعیت اتصال
+                // کارت وضعیت اتصال
                 AnimatedCard(index = 4) {
                     ConnectionStatusCard(viewModel = viewModel)
                 }
 
-                // ✅ خلاصه
+                // خلاصه
                 AnimatedCard(index = 5) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -242,7 +241,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ پیشنهاد بهینه‌سازی
+                // پیشنهاد بهینه‌سازی
                 diagnosis.suggestedSettings?.let { s ->
                     AnimatedCard(index = 6) {
                         GradientCard(gradient = AppGradients.WarningGradient, modifier = Modifier.fillMaxWidth()) {
@@ -260,18 +259,21 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ دکمه‌ها
+                // ✅ دکمه‌های اشتراک‌گذاری
                 AnimatedCard(index = 7) {
                     Button(
                         onClick = {
                             val shareText = buildString {
-                                append("📊 نتایج تست اینترنت:\n\n").append(diagnosis.summary)
+                                append("📊 نتایج تست اینترنت با دکتر اینترنت:\n\n")
+                                append(diagnosis.summary)
+                                append("\n\n🔗 اپلیکیشن را دانلود کنید")
                             }
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, shareText)
+                                putExtra(Intent.EXTRA_SUBJECT, "نتایج تست اینترنت من")
                             }
-                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+                            context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری در:"))
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = AppShapes.ButtonShape,
@@ -316,7 +318,7 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 Spacer(Modifier.height(16.dp))
             }
         } ?: run {
-            // ✅ ✅ ✅ صفحه لودینگ جذاب با انیمیشن
+            // صفحه لودینگ
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val infinite = rememberInfiniteTransition(label = "load")
@@ -353,11 +355,9 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ محاسبه امتیاز کلی (0-100)
 private fun calculateScore(q: com.ali.internetdoctor2.data.LineQuality?): Int {
     if (q == null) return 0
     var score = 100
-    // پینگ
     score -= when {
         q.pingMs <= 50 -> 0
         q.pingMs <= 100 -> 10
@@ -365,7 +365,6 @@ private fun calculateScore(q: com.ali.internetdoctor2.data.LineQuality?): Int {
         q.pingMs <= 300 -> 40
         else -> 60
     }
-    // سرعت دانلود
     score -= when {
         q.downloadSpeedMbps >= 20 -> 0
         q.downloadSpeedMbps >= 10 -> 10
@@ -373,7 +372,6 @@ private fun calculateScore(q: com.ali.internetdoctor2.data.LineQuality?): Int {
         q.downloadSpeedMbps >= 1 -> 35
         else -> 50
     }
-    // افت بسته
     score -= when {
         q.packetLossPercent <= 1 -> 0
         q.packetLossPercent <= 5 -> 15
@@ -403,11 +401,9 @@ private fun getProgress(value: Double, max: Double): Float {
 }
 
 private fun getSignalProgress(dbm: Int): Float {
-    // -30 dBm = عالی (1.0), -90 dBm = ضعیف (0.0)
     return ((dbm + 90).toFloat() / 60f).coerceIn(0f, 1f)
 }
 
-// ✅ ✅ ✅ گیج دایره‌ای امتیاز
 @Composable
 fun ScoreGauge(score: Int, color: Color, modifier: Modifier = Modifier) {
     val animatedScore = remember { Animatable(0f) }
@@ -421,8 +417,6 @@ fun ScoreGauge(score: Int, color: Color, modifier: Modifier = Modifier) {
             val strokeWidth = 12.dp.toPx()
             val arcSize = size.width - strokeWidth
             val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-
-            // پس‌زمینه دایره
             drawArc(
                 color = Color.White.copy(alpha = 0.25f),
                 startAngle = -90f,
@@ -432,7 +426,6 @@ fun ScoreGauge(score: Int, color: Color, modifier: Modifier = Modifier) {
                 size = Size(arcSize, arcSize),
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
-            // قوس امتیاز
             drawArc(
                 color = color,
                 startAngle = -90f,
@@ -455,7 +448,6 @@ fun ScoreGauge(score: Int, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-// ✅ ✅ ✅ کارت متریک با نوار پیشرفت
 @Composable
 fun MetricCard(
     icon: ImageVector,
@@ -499,7 +491,6 @@ fun MetricCard(
             )
         }
         Spacer(Modifier.height(10.dp))
-        // نوار پیشرفت
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -518,7 +509,6 @@ fun MetricCard(
     }
 }
 
-// ✅ ✅ ✅ کارت وضعیت اتصال
 @Composable
 fun ConnectionStatusCard(viewModel: MainViewModel) {
     val context = LocalContext.current
@@ -563,5 +553,16 @@ fun SuggestionRow(label: String, value: String) {
     ) {
         Text("• $label", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
