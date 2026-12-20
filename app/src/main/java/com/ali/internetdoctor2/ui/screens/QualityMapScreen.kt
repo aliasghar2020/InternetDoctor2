@@ -9,9 +9,11 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocation
@@ -25,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -294,6 +297,7 @@ fun MapStat(label: String, value: String, icon: ImageVector) {
     }
 }
 
+// ✅ ✅ ✅ کامپوننت کارت تست با shadow و background درست
 @Composable
 fun LocationTestCard(test: LocationTestResult, onClick: () -> Unit) {
     val gradient = if (test.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
