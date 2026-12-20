@@ -1,7 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -14,15 +13,12 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,10 +38,19 @@ fun ModemWebViewScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var reloadTrigger by remember { mutableStateOf(0) }
 
+    // ✅ ✅ ✅ تبدیل tendawifi.com به IP واقعی
+    val actualUrl = remember(gatewayUrl) {
+        when {
+            gatewayUrl.contains("tendawifi") -> "http://192.168.1.1"
+            gatewayUrl.contains("tplinkwifi") -> "http://192.168.1.1"
+            else -> gatewayUrl
+        }
+    }
+
     LaunchedEffect(reloadTrigger) {
         isLoading = true
         errorMessage = null
-        webView?.loadUrl(gatewayUrl)
+        webView?.loadUrl(actualUrl)
     }
 
     val timeoutHandler = remember { Handler(Looper.getMainLooper()) }
@@ -53,12 +58,12 @@ fun ModemWebViewScreen(
         Runnable {
             if (isLoading) {
                 isLoading = false
-                errorMessage = "❌ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
+                errorMessage = "⚠️ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
                     "دلایل احتمالی:\n" +
                     "• به وای‌فای مودم متصل نیستید\n" +
-                    "• IP مودم اشتباه است\n" +
                     "• VPN روشن است\n" +
-                    "• مودم خاموش یا ریست شده"
+                    "• IP مودم اشتباه است\n\n" +
+                    "💡 راه‌حل: VPN را خاموش کنید و به وای‌فای مودم وصل شوید."
             }
         }
     }
@@ -78,7 +83,7 @@ fun ModemWebViewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("پنل مودم") },
+                title = { Text("پنل مودم", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
@@ -93,22 +98,8 @@ fun ModemWebViewScreen(
                             }
                             context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری"))
                         }
-                    }) {
-                        Icon(Icons.Default.Share, "اشتراک‌گذاری")
-                    }
-                    IconButton(onClick = {
-                        webView?.let { wv ->
-                            wv.clearCache(true)
-                            wv.clearHistory()
-                            CookieManager.getInstance().removeAllCookies(null)
-                            reloadTrigger++
-                        }
-                    }) {
-                        Icon(Icons.Default.Delete, "پاک کردن کش")
-                    }
-                    IconButton(onClick = { reloadTrigger++ }) {
-                        Icon(Icons.Default.Refresh, "بارگذاری مجدد")
-                    }
+                    }) { Icon(Icons.Default.Share, "اشتراک‌گذاری") }
+                    IconButton(onClick = { reloadTrigger++ }) { Icon(Icons.Default.Refresh, "بارگذاری مجدد") }
                 }
             )
         }
@@ -117,13 +108,12 @@ fun ModemWebViewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            // ========== ✅ استفاده از کارت مشترک VPN ==========
+            // ✅ ✅ ✅ کارت هشدار VPN (همیشه در بالا)
             if (errorMessage == null) {
                 VpnWarningCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter),
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                     customMessage = "برای دسترسی به مودم، VPN باید خاموش باشد."
                 )
             }
@@ -131,6 +121,7 @@ fun ModemWebViewScreen(
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        setBackgroundColor(android.graphics.Color.parseColor("#F5F5F5"))
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
@@ -140,10 +131,7 @@ fun ModemWebViewScreen(
                             displayZoomControls = false
                             cacheMode = WebSettings.LOAD_DEFAULT
                             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                            allowFileAccess = true
-                            allowContentAccess = true
                         }
-
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -152,7 +140,6 @@ fun ModemWebViewScreen(
                                 isLoading = false
                                 errorMessage = null
                             }
-
                             override fun onReceivedError(
                                 view: WebView?,
                                 request: WebResourceRequest?,
@@ -167,8 +154,6 @@ fun ModemWebViewScreen(
                                         "• VPN خاموش است؟"
                                 }
                             }
-
-                            // ✅ حل مشکل Authorization Failed
                             override fun onReceivedHttpAuthRequest(
                                 view: WebView?,
                                 handler: HttpAuthHandler?,
@@ -177,17 +162,7 @@ fun ModemWebViewScreen(
                             ) {
                                 handler?.proceed("admin", "admin")
                             }
-
-                            override fun onReceivedLoginRequest(
-                                view: WebView?,
-                                realm: String?,
-                                account: String?,
-                                args: String?
-                            ) {
-                                // برای مودم‌هایی که HTTP Login Request می‌فرستند
-                            }
                         }
-
                         webView = this
                     }
                 },
@@ -196,15 +171,13 @@ fun ModemWebViewScreen(
 
             if (isLoading && errorMessage == null) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 60.dp),
+                    modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = AppColors.Primary)
                     Spacer(Modifier.height(16.dp))
-                    Text("در حال بارگذاری پنل مودم...")
+                    Text("در حال بارگذاری پنل مودم...", style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "اگر بیش از ۱۵ ثانیه طول کشید، VPN را خاموش کنید",
@@ -216,32 +189,16 @@ fun ModemWebViewScreen(
 
             errorMessage?.let { error ->
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .align(Alignment.Center),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.Center),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(48.dp)
-                        )
+                        Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(12.dp))
-                        Text(
-                            error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = { reloadTrigger++ }) {
                             Icon(Icons.Default.Refresh, null)
