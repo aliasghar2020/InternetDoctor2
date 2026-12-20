@@ -14,8 +14,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -110,7 +111,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             Text("تشخیص مشکلات شبکه", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("پینگ، سرعت، DNS و NAT", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                         }
-                        // ✅ ✅ ✅ آیکون جدید: Build (آچار) به جای BugReport
                         Box(
                             modifier = Modifier.size(80.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
@@ -174,7 +174,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== ✅ کارت IP عمومی ==========
+            // ========== کارت IP عمومی ==========
             AnimatedCard(index = 1) {
                 IpInfoCard(viewModel = viewModel, navController = navController)
             }
@@ -350,8 +350,6 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ کارت مانیتورینگ پس‌زمینه حذف شد
-
             // ========== پنل مودم ==========
             AnimatedCard(index = 9) {
                 OutlinedCard(
@@ -378,11 +376,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -412,11 +406,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -426,7 +416,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== ✅ کارت IP عمومی ==========
+// ========== کارت IP عمومی ==========
 @Composable
 fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
@@ -504,7 +494,7 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== ✅ کارت دسترسی سریع ==========
+// ========== کارت دسترسی سریع ==========
 @Composable
 fun QuickActionCard(
     icon: ImageVector,
@@ -527,4 +517,17 @@ fun QuickActionCard(
                 .padding(16.dp)
         ) {
             Box(
-                modifier
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        }
+    }
+}
