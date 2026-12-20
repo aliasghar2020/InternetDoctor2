@@ -251,4 +251,167 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             backgroundColor = Color.White, iconColor = Color.White, size = 44.dp
                         )
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier =
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(if (isMonitoring) "مانیتورینگ فعال است" else "مانیتورینگ پس‌زمینه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(if (isMonitoring) "در حال نظارت بر شبکه شما..." else "نظارت خودکار بر کیفیت اینترنت", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                        }
+                        Switch(
+                            checked = isMonitoring,
+                            onCheckedChange = { viewModel.toggleMonitoring() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White, checkedTrackColor = Color.White.copy(alpha = 0.3f),
+                                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color.White.copy(alpha = 0.2f)
+                            )
+                        )
+                    }
+                }
+            }
+
+            // پنل مودم
+            AnimatedCard(index = 10) {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { navController.navigate("modem_list") },
+                    shape = AppShapes.CardShape,
+                    border = BorderStroke(2.dp, AppColors.Primary.copy(alpha = 0.3f))
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(icon = Icons.Default.Language, backgroundColor = AppColors.Primary, iconColor = AppColors.Primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("پنل مودم", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("دسترسی سریع به تنظیمات مودم", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // راهنما
+            AnimatedCard(index = 11) {
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { navController.navigate("guide") },
+                    shape = AppShapes.CardShape
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(icon = Icons.Default.HelpOutline, backgroundColor = AppColors.Warning, iconColor = AppColors.Warning)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("راهنمای برنامه", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("آموزش مفاهیم شبکه", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+// ========== ✅ کامپوننت کارت IP ==========
+@Composable
+fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
+    val context = LocalContext.current
+    val ipInfoManager = remember { IpInfoManager(context) }
+    var ipInfo by remember { mutableStateOf(ipInfoManager.getCachedIpInfo()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        if (ipInfo == null) {
+            try {
+                ipInfo = ipInfoManager.getIpInfo()
+            } catch (e: Exception) { }
+        }
+    }
+
+    Surface(
+        onClick = { navController.navigate("ip_info") },
+        modifier = Modifier.fillMaxWidth().shadow(8.dp, AppShapes.CardShape),
+        shape = AppShapes.CardShape,
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(AppGradients.TealGradient).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Public, null, tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("🌐 IP من", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    ipInfo?.ip ?: "در حال دریافت...",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (ipInfo?.isp != null) {
+                    Text(
+                        "${ipInfo!!.isp} • ${ipInfo!!.city}",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            // دکمه کپی
+            IconButton(
+                onClick = {
+                    ipInfo?.let { info ->
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText("IP", info.ip)
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(context, "✅ IP کپی شد: ${info.ip}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            ) {
+                Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = Color.White)
+        }
+    }
+}
+
+// ========== کارت دسترسی سریع ==========
+@Composable
+fun QuickActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    gradient: Brush,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.shadow(6.dp, AppShapes.CardShape),
+        shape = AppShapes.CardShape,
+        color = Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        }
+    }
+}
