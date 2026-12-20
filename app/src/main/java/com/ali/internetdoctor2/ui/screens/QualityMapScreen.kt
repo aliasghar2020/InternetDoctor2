@@ -2,11 +2,14 @@ package com.ali.internetdoctor2.ui.screens
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +31,6 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.LocationTestRepository
 import com.ali.internetdoctor2.data.LocationTestResult
 import com.ali.internetdoctor2.ui.theme.*
-import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -48,7 +50,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
 
     LaunchedEffect(Unit) {
         hasLocationPermission = checkLocationPermission(context)
-        // ✅ ✅ ✅ اگر دسترسی نیست، درخواست بده
         if (!hasLocationPermission) {
             try {
                 ActivityCompat.requestPermissions(
@@ -115,7 +116,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ دکمه ثبت با گرفتن location واقعی
             AnimatedCard(index = 2) {
                 Button(
                     onClick = {
@@ -128,18 +128,15 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                                 }
                                 val q = lastResult.quality!!
 
-                                // ✅ گرفتن location با چند روش
                                 var loc: Location? = null
                                 val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
-                                // روش ۱: getLastKnownLocation
                                 if (hasLocationPermission) {
                                     loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
                                         ?: try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
                                         ?: try { lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) } catch (e: Exception) { null }
                                 }
 
-                                // روش ۲: اگر null بود، requestLocationUpdate بگیر
                                 if (loc == null && hasLocationPermission) {
                                     val providers = lm.getProviders(true)
                                     for (provider in providers) {
@@ -152,7 +149,6 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                                             }, null)
                                         } catch (e: Exception) { }
                                     }
-                                    // ۲ ثانیه صبر کن
                                     delay(2000)
                                     loc = try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
                                         ?: try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
@@ -243,13 +239,45 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
             } else {
                 locationTests.reversed().forEachIndexed { index, test ->
                     AnimatedCard(index = index + 6) {
-                        LocationTestCard(test = test)
+                        // ✅ ✅ ✅ کلیک روی کارت برای باز کردن نقشه
+                        LocationTestCard(
+                            test = test,
+                            onClick = {
+                                if (test.latitude != 0.0 && test.longitude != 0.0) {
+                                    openMap(context, test.latitude, test.longitude)
+                                } else {
+                                    saveMessage = "⚠️ موقعیت GPS برای این تست ثبت نشده است"
+                                }
+                            }
+                        )
                     }
                 }
             }
 
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+// ✅ ✅ ✅ باز کردن Google Maps با موقعیت
+private fun openMap(context: Context, latitude: Double, longitude: Double) {
+    try {
+        val uri = Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude")
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        intent.setPackage("com.google.android.apps.maps")
+        if (intent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(intent)
+        } else {
+            // fallback به مرورگر
+            val webUri = Uri.parse("https://www.google.com/maps/@$latitude,$longitude,15z")
+            val webIntent = Intent(Intent.ACTION_VIEW, webUri)
+            context.startActivity(webIntent)
+        }
+    } catch (e: Exception) {
+        // fallback نهایی
+        val webUri = Uri.parse("https://www.google.com/maps/search/?api=1&query=$latitude,$longitude")
+        val webIntent = Intent(Intent.ACTION_VIEW, webUri)
+        context.startActivity(webIntent)
     }
 }
 
@@ -264,11 +292,18 @@ fun MapStat(label: String, value: String, icon: ImageVector) {
 }
 
 @Composable
-fun LocationTestCard(test: LocationTestResult) {
+fun LocationTestCard(test: LocationTestResult, onClick: () -> Unit) {
     val gradient = if (test.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
     val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
 
-    GradientCard(gradient = gradient, modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+    GradientCard(
+        gradient = gradient,
+        modifier = Modifier
+            .fillMaxWidth()
+            .elevation(6.dp)
+            .clickable { onClick() },
+        elevation = 6.dp
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -286,6 +321,13 @@ fun LocationTestCard(test: LocationTestResult) {
                 Text("${String.format("%.1f", test.downloadSpeed)} Mbps", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
             }
         }
+        // ✅ آیکون نقشه در گوشه
+        Icon(
+            Icons.Default.Map,
+            null,
+            tint = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier.size(24.dp).align(Alignment.End)
+        )
     }
 }
 
