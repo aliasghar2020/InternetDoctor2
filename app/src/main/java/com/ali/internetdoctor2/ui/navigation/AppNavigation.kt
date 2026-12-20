@@ -20,24 +20,57 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main") {
+        // صفحه اصلی
         composable("main", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             MainScreen(viewModel = viewModel, navController = navController)
         }
-        composable("result", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // نتایج آنالیز
+        composable(
+            "result",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ResultScreen(viewModel = viewModel, navController = navController)
         }
-        composable("history", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // تاریخچه
+        composable(
+            "history",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             HistoryScreen(viewModel = viewModel, navController = navController)
         }
-        composable("chart", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
+
+        // نمودار
+        composable(
+            "chart",
+            enterTransition = { fadeIn() },
+            exitTransition = { fadeOut() }
+        ) {
             ChartScreen(viewModel = viewModel, navController = navController)
         }
-        composable("server_map", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // نقشه سرورها
+        composable(
+            "server_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ServerMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable("modem_list", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // لیست مودم‌ها
+        composable(
+            "modem_list",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ModemListScreen(navController = navController)
         }
+
+        // پنل مودم (WebView)
         composable(
             route = "modem_panel/{url}",
             arguments = listOf(navArgument("url") {
@@ -53,39 +86,149 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             }
             ModemWebViewScreen(gatewayUrl = decodedUrl, navController = navController)
         }
-        composable("guide", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // راهنمای برنامه
+        composable(
+            "guide",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             GuideScreen(navController = navController)
         }
-        composable("advanced", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // تست‌های پیشرفته
+        composable(
+            "advanced",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
-        composable("gamer", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // حالت گیمر
+        composable(
+            "gamer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             GamerScreen(navController = navController)
         }
-        composable("modem_optimizer", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // بهینه‌ساز مودم
+        composable(
+            "modem_optimizer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ModemOptimizerScreen(navController = navController)
         }
-        composable("device_control", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // کنترل دستگاه‌ها
+        composable(
+            "device_control",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             DeviceControlScreen(viewModel = viewModel, navController = navController)
         }
-        composable("settings", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // تنظیمات
+        composable(
+            "settings",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             SettingsScreen(navController = navController)
         }
-        composable("isp_comparison", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // مقایسه ISP
+        composable(
+            "isp_comparison",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             IspComparisonScreen(viewModel = viewModel, navController = navController)
         }
-        composable("quality_map", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // نقشه کیفیت
+        composable(
+            "quality_map",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             QualityMapScreen(viewModel = viewModel, navController = navController)
         }
-        composable("security_test", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // تست امنیت
+        composable(
+            "security_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             SecurityTestScreen(navController = navController)
         }
-        composable("pro_features", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // نسخه Pro
+        composable(
+            "pro_features",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             ProFeaturesScreen(navController = navController)
         }
-        // ✅ ✅ ✅ مسیر جدید: IP من
-        composable("ip_info", enterTransition = { slideInHorizontally { it } }, exitTransition = { slideOutHorizontally { -it } }) {
+
+        // ✅ IP من
+        composable(
+            "ip_info",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
             IpInfoScreen(navController = navController)
+        }
+
+        // ✅ تغییر DNS (جدید)
+        composable(
+            "dns_changer",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            DnsChangerScreen(navController = navController)
+        }
+
+        // ✅ اسکن کانال WiFi (جدید)
+        composable(
+            "wifi_scanner",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            WifiScannerScreen(navController = navController)
+        }
+
+        // ✅ راهنمای مودم (جدید)
+        composable(
+            "modem_guide",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ModemGuideScreen(navController = navController)
+        }
+
+        // ✅ شماره تماس ISP (جدید)
+        composable(
+            "isp_contacts",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            IspContactsScreen(navController = navController)
+        }
+
+        // ✅ مقایسه قبل و بعد (جدید)
+        composable(
+            "before_after",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            BeforeAfterTestScreen(viewModel = viewModel, navController = navController)
         }
     }
 }
