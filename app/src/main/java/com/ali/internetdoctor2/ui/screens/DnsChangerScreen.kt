@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.DnsManager
+import com.ali.internetdoctor2.network.DnsServer
 import com.ali.internetdoctor2.ui.theme.*
 import kotlinx.coroutines.launch
 
@@ -28,7 +30,8 @@ fun DnsChangerScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentDns = remember { DnsManager.getCurrentDns(context) }
-    var selectedDns by remember { mutableStateOf<DnsManager.DnsServer?>(null) }
+    // ✅ ✅ ✅ استفاده از DnsServer به جای DnsManager.DnsServer
+    var selectedDns by remember { mutableStateOf<DnsServer?>(null) }
     var message by remember { mutableStateOf("") }
     var isApplying by remember { mutableStateOf(false) }
 
@@ -109,7 +112,7 @@ fun DnsChangerScreen(navController: NavController) {
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
                         color = if (selectedDns == dns) AppColors.Primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (selectedDns == dns) androidx.compose.foundation.BorderStroke(2.dp, AppColors.Primary) else null
+                        border = if (selectedDns == dns) BorderStroke(2.dp, AppColors.Primary) else null
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
