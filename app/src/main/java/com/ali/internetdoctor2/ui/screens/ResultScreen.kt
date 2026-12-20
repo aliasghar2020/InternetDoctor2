@@ -576,6 +576,7 @@ fun MetricCard(
     }
 }
 
+// ✅ ✅ ✅ ConnectionStatusCard - بدون فیلدهای ناموجود
 @Composable
 fun ConnectionStatusCard(viewModel: MainViewModel) {
     val context = LocalContext.current
@@ -600,12 +601,8 @@ fun ConnectionStatusCard(viewModel: MainViewModel) {
             }
             Spacer(Modifier.height(12.dp))
             InfoRow("نوع اتصال", networkInfoProvider.getConnectionTypeName())
-            if (mobileInfo != null) {
+            if (mobileInfo != null && mobileInfo.operatorName.isNotEmpty()) {
                 InfoRow("اپراتور", mobileInfo.operatorName)
-                InfoRow("نوع شبکه", mobileInfo.networkType)
-                if (mobileInfo.signalDbm != -127) {
-                    InfoRow("سیگنال موبایل", "${mobileInfo.signalDbm} dBm")
-                }
             }
         }
     }
