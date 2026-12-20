@@ -14,18 +14,68 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ali.internetdoctor2.data.ConnectionType
 import com.ali.internetdoctor2.data.IspComparison
+import com.ali.internetdoctor2.network.NetworkInfoProvider
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) {
+    val context = LocalContext.current
     val diagnosisResult by viewModel.diagnosisResult.collectAsState()
-    val mobileInfo by viewModel.mobileNetworkInfo.collectAsState()
-    // ✅ ✅ ✅ اگر mobileInfo null است، دوباره بخوان
-    val effectiveMobileInfo = mobileInfo ?: remember { viewModel.getMobileNetworkInfo() }
-    val userIsp = effectiveMobileInfo?.operatorName?.let { IspComparison.findUserIsp(it) }
+    val ispInfo by viewModel.ispInfo.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    // ✅ ✅ ✅ تشخیص نوع اتصال
+    val networkInfoProvider = remember { NetworkInfoProvider(context) }
+    val connectionType = remember { networkInfoProvider.getConnectionType() }
+    val mobileInfo = remember { networkInfoProvider.getMobileNetworkInfo() }
+
+    // ✅ ✅ ✅ پیدا کردن ISP: اول از موبایل، بعد از ISPInfo (WiFi)
+    var userIsp by remember { mutableStateOf<IspComparison.IspStats?>(null) }
+
+    LaunchedEffect(connectionType, mobileInfo, ispInfo) {
+        userIsp = when {
+            // روش ۱: از اپراتور موبایل
+            mobileInfo?.operatorName != null ->
+                IspComparison.findUserIsp(mobileInfo!!.operatorName)
+            // روش ۲: از ISPInfo (برای WiFi - نام ISP را از ipinfo.io می‌خوانیم)
+            ispInfo?.isp != null -> {
+                val ispName = ispInfo!!.isp
+                when {
+                    ispName.contains("mci", ignoreCase = true) || ispName.contains("hamrah", ignoreCase = true) ->
+                        IspComparison.findUserIsp("MCI")
+                    ispName.contains("irancell", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Irancell")
+                    ispName.contains("rightel", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Rightel")
+                    ispName.contains("shatel", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Shatel")
+                    ispName.contains("asiatech", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Asiatek")
+                    ispName.contains("pars", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Pars Online")
+                    ispName.contains("hiweb", ignoreCase = true) ->
+                        IspComparison.findUserIsp("HiWeb")
+                    ispName.contains("mobin", ignoreCase = true) ->
+                        IspComparison.findUserIsp("Mobinnet")
+                    else -> null
+                }
+            }
+            else -> null
+        }
+    }
+
+    // ✅ اگر ISPInfo خالی است، بگیر
+    LaunchedEffect(Unit) {
+        if (ispInfo == null) {
+            scope.launch { viewModel.runAdvancedTests() }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -40,6 +90,13 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        scope.launch { viewModel.runAdvancedTests() }
+                    }) {
+                        Icon(Icons.Default.Refresh, "بروزرسانی", tint = AppColors.Primary)
                     }
                 }
             )
@@ -57,28 +114,29 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
+            // ✅ ✅ ✅ اگر ISP شناسایی شد
             if (userIsp != null && diagnosisResult?.quality != null) {
                 val quality = diagnosisResult!!.quality!!
-                val rank = IspComparison.calculateUserRank(quality.downloadSpeedMbps, quality.pingMs, userIsp)
+                val rank = IspComparison.calculateUserRank(quality.downloadSpeedMbps, quality.pingMs, userIsp!!)
                 AnimatedCard(index = 1) {
                     GradientCard(gradient = AppGradients.SuccessGradient, modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.NetworkCell, null, tint = Color.White, modifier = Modifier.size(40.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("ISP شما: ${userIsp.name}", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("ISP شما: ${userIsp!!.name}", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text("رتبه شما: ${rank.emoji} ${rank.displayName}", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                             }
                         }
                         Spacer(Modifier.height(16.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             ComparisonStat("دانلود شما", "${String.format("%.1f", quality.downloadSpeedMbps)} Mbps", Color.White)
-                            ComparisonStat("میانگین", "${userIsp.avgDownload} Mbps", Color.White.copy(alpha = 0.8f))
+                            ComparisonStat("میانگین", "${userIsp!!.avgDownload} Mbps", Color.White.copy(alpha = 0.8f))
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             ComparisonStat("پینگ شما", "${quality.pingMs}ms", Color.White)
-                            ComparisonStat("میانگین", "${userIsp.avgPing}ms", Color.White.copy(alpha = 0.8f))
+                            ComparisonStat("میانگین", "${userIsp!!.avgPing}ms", Color.White.copy(alpha = 0.8f))
                         }
                     }
                 }
@@ -92,21 +150,43 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("⚠️ ابتدا تست سرعت انجام دهید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.height(8.dp))
-                            Text("لطفاً از صفحه اصلی، دکمه «شروع تشخیص خط و مودم» را بزنید.\n\n💡 برای شناسایی ISP، به اینترنت موبایل متصل شوید (نه WiFi).", style = MaterialTheme.typography.bodyMedium)
+                            Text("از صفحه اصلی، دکمه «شروع تشخیص خط و مودم» را بزنید.", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             } else {
+                // ✅ ✅ ✅ ISP شناسایی نشد - توضیح بهتر
                 AnimatedCard(index = 1) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("⚠️ ISP شناسایی نشد", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                            Text("📡 ISP شما شناسایی نشد", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF856404))
                             Spacer(Modifier.height(8.dp))
-                            Text("اپراتور شما شناسایی نشد.\n\n💡 اگر به WiFi متصل هستید، این صفحه فقط لیست ISP ها را نشان می‌دهد.", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                when {
+                                    connectionType == ConnectionType.WIFI ->
+                                        "شما به WiFi متصل هستید.\n\n" +
+                                        "💡 برای شناسایی ISP:\n" +
+                                        "• ISP خود را از فاکتور یا پنل کاربری بدانید\n" +
+                                        "• یا به اینترنت موبایل متصل شوید\n\n" +
+                                        "در زیر لیست ISP های ایرانی نمایش داده شده."
+                                    else ->
+                                        "اپراتور موبایل شناسایی نشد.\n\n" +
+                                        "💡 مطمئن شوید:\n" +
+                                        "• سیم‌کارت فعال است\n" +
+                                        "• دسترسی Phone State داده شده\n" +
+                                        "• به اینترنت موبایل متصل هستید"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF856404)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            if (ispInfo != null && ispInfo!!.isp.isNotEmpty()) {
+                                Text("📶 ISP تشخیص داده‌شده: ${ispInfo!!.isp}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF856404), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
