@@ -12,7 +12,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MobileOff
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -92,6 +110,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             Text("تشخیص مشکلات شبکه", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("پینگ، سرعت، DNS و NAT", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                         }
+                        // ✅ ✅ ✅ آیکون جدید: Build (آچار) به جای BugReport
                         Box(
                             modifier = Modifier.size(80.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
@@ -99,30 +118,51 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             val infiniteTransition = rememberInfiniteTransition(label = "icon")
                             val rotation by infiniteTransition.animateFloat(
                                 initialValue = 0f, targetValue = 360f,
-                                animationSpec = infiniteRepeatable(animation = tween(3000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(3000, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart
+                                ),
                                 label = "rotation"
                             )
                             val pulse by infiniteTransition.animateFloat(
                                 initialValue = 0.9f, targetValue = 1.1f,
-                                animationSpec = infiniteRepeatable(animation = tween(1200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(1200, easing = FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
                                 label = "pulse"
                             )
                             Icon(
-                                Icons.Default.BugReport, null, tint = Color.White,
-                                modifier = Modifier.size(48.dp).scale(pulse).rotate(if (isAnalyzing) rotation else 0f)
+                                Icons.Default.Build,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .scale(pulse)
+                                    .rotate(if (isAnalyzing) rotation else 0f)
                             )
                         }
                     }
                     Spacer(Modifier.height(20.dp))
                     Button(
-                        onClick = { viewModel.diagnoseNetwork(); navController.navigate("result") },
+                        onClick = {
+                            viewModel.diagnoseNetwork()
+                            navController.navigate("result")
+                        },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = AppShapes.ButtonShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = AppColors.PrimaryDark),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = AppColors.PrimaryDark
+                        ),
                         enabled = !isAnalyzing
                     ) {
                         if (isAnalyzing) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = AppColors.Primary, strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = AppColors.Primary,
+                                strokeWidth = 2.dp
+                            )
                             Spacer(Modifier.width(10.dp))
                             Text("در حال آنالیز...", fontWeight = FontWeight.Bold)
                         } else {
@@ -154,7 +194,11 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("⏰ تست خودکار فعال است", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("هر ${viewModel.autoTestInterval.value} دقیقه تست انجام می‌شود", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                                Text(
+                                    "هر ${viewModel.autoTestInterval.value} دقیقه تست انجام می‌شود",
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     }
@@ -165,12 +209,17 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             AnimatedCard(index = 3) {
                 Surface(
                     onClick = { navController.navigate("device_control") },
-                    modifier = Modifier.fillMaxWidth().shadow(8.dp, AppShapes.CardShape),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(8.dp, AppShapes.CardShape),
                     shape = AppShapes.CardShape,
                     color = Color.Transparent
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().background(AppGradients.ErrorGradient).padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(AppGradients.ErrorGradient)
+                            .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -182,7 +231,11 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("قطع اینترنت بقیه", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("فقط شما به اینترنت دسترسی داشته باشید", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                            Text(
+                                "فقط شما به اینترنت دسترسی داشته باشید",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 12.sp
+                            )
                         }
                         Icon(Icons.Default.ChevronRight, null, tint = Color.White)
                     }
@@ -194,36 +247,106 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 Text("⚡ دسترسی سریع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(icon = Icons.Default.SportsEsports, title = "حالت گیمر", subtitle = "پینگ بازی", gradient = AppGradients.PurpleGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("gamer") })
-                    QuickActionCard(icon = Icons.Default.Info, title = "تست پیشرفته", subtitle = "ISP و DNS", gradient = AppGradients.TealGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("advanced") })
+                    QuickActionCard(
+                        icon = Icons.Default.SportsEsports,
+                        title = "حالت گیمر",
+                        subtitle = "پینگ بازی",
+                        gradient = AppGradients.PurpleGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("gamer") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.Info,
+                        title = "تست پیشرفته",
+                        subtitle = "ISP و DNS",
+                        gradient = AppGradients.TealGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("advanced") }
+                    )
                 }
             }
 
             AnimatedCard(index = 5) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(icon = Icons.Default.Settings, title = "بهینه‌ساز", subtitle = "تنظیمات مودم", gradient = AppGradients.BlueGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("modem_optimizer") })
-                    QuickActionCard(icon = Icons.Default.ShowChart, title = "نمودار", subtitle = "روند کیفیت", gradient = AppGradients.SuccessGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("chart") })
+                    QuickActionCard(
+                        icon = Icons.Default.Settings,
+                        title = "بهینه‌ساز",
+                        subtitle = "تنظیمات مودم",
+                        gradient = AppGradients.BlueGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("modem_optimizer") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.ShowChart,
+                        title = "نمودار",
+                        subtitle = "روند کیفیت",
+                        gradient = AppGradients.SuccessGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("chart") }
+                    )
                 }
             }
 
             AnimatedCard(index = 6) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(icon = Icons.Default.History, title = "تاریخچه", subtitle = "تست‌های قبلی", gradient = AppGradients.WarningGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("history") })
-                    QuickActionCard(icon = Icons.Default.LocationOn, title = "سرورها", subtitle = "انتخاب تست", gradient = AppGradients.PinkGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("server_map") })
+                    QuickActionCard(
+                        icon = Icons.Default.History,
+                        title = "تاریخچه",
+                        subtitle = "تست‌های قبلی",
+                        gradient = AppGradients.WarningGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("history") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.LocationOn,
+                        title = "سرورها",
+                        subtitle = "انتخاب تست",
+                        gradient = AppGradients.PinkGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("server_map") }
+                    )
                 }
             }
 
             AnimatedCard(index = 7) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(icon = Icons.Default.CompareArrows, title = "مقایسه ISP", subtitle = "مقایسه با دیگران", gradient = AppGradients.PurpleGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("isp_comparison") })
-                    QuickActionCard(icon = Icons.Default.Map, title = "نقشه کیفیت", subtitle = "موقعیت تست‌ها", gradient = AppGradients.TealGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("quality_map") })
+                    QuickActionCard(
+                        icon = Icons.Default.CompareArrows,
+                        title = "مقایسه ISP",
+                        subtitle = "مقایسه با دیگران",
+                        gradient = AppGradients.PurpleGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("isp_comparison") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.Map,
+                        title = "نقشه کیفیت",
+                        subtitle = "موقعیت تست‌ها",
+                        gradient = AppGradients.TealGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("quality_map") }
+                    )
                 }
             }
 
             AnimatedCard(index = 8) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(icon = Icons.Default.Shield, title = "تست امنیت", subtitle = "بررسی امنیت شبکه", gradient = AppGradients.ErrorGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("security_test") })
-                    QuickActionCard(icon = Icons.Default.Star, title = "نسخه Pro", subtitle = "ویژگی‌های پیشرفته", gradient = AppGradients.WarningGradient, modifier = Modifier.weight(1f), onClick = { navController.navigate("pro_features") })
+                    QuickActionCard(
+                        icon = Icons.Default.Shield,
+                        title = "تست امنیت",
+                        subtitle = "بررسی امنیت شبکه",
+                        gradient = AppGradients.ErrorGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("security_test") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.Star,
+                        title = "نسخه Pro",
+                        subtitle = "ویژگی‌های پیشرفته",
+                        gradient = AppGradients.WarningGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("pro_features") }
+                    )
                 }
             }
 
@@ -237,14 +360,29 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     shape = AppShapes.CardShape,
                     border = BorderStroke(2.dp, AppColors.Primary.copy(alpha = 0.3f))
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(icon = Icons.Default.Language, backgroundColor = AppColors.Primary, iconColor = AppColors.Primary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBadge(
+                            icon = Icons.Default.Language,
+                            backgroundColor = AppColors.Primary,
+                            iconColor = AppColors.Primary
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("پنل مودم", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("دسترسی سریع به تنظیمات مودم", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "دسترسی سریع به تنظیمات مودم",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -256,14 +394,29 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                     onClick = { navController.navigate("guide") },
                     shape = AppShapes.CardShape
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(icon = Icons.Default.HelpOutline, backgroundColor = AppColors.Warning, iconColor = AppColors.Warning)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBadge(
+                            icon = Icons.Default.HelpOutline,
+                            backgroundColor = AppColors.Warning,
+                            iconColor = AppColors.Warning
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("راهنمای برنامه", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("آموزش مفاهیم شبکه", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "آموزش مفاهیم شبکه",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -273,7 +426,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ========== کارت IP ==========
+// ========== ✅ کارت IP عمومی ==========
 @Composable
 fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
@@ -283,20 +436,27 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
 
     LaunchedEffect(Unit) {
         if (ipInfo == null) {
-            try {
-                ipInfo = ipInfoManager.getIpInfo()
-            } catch (e: Exception) { }
+            scope.launch {
+                try {
+                    ipInfo = ipInfoManager.getIpInfo()
+                } catch (e: Exception) { }
+            }
         }
     }
 
     Surface(
         onClick = { navController.navigate("ip_info") },
-        modifier = Modifier.fillMaxWidth().shadow(8.dp, AppShapes.CardShape),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(8.dp, AppShapes.CardShape),
         shape = AppShapes.CardShape,
         color = Color.Transparent
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(AppGradients.TealGradient).padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppGradients.TealGradient)
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -314,7 +474,7 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )
-                if (ipInfo?.isp != null) {
+                if (ipInfo?.isp != null && ipInfo!!.isp != "نامشخص") {
                     Text(
                         "${ipInfo!!.isp} • ${ipInfo!!.city}",
                         color = Color.White.copy(alpha = 0.8f),
@@ -332,14 +492,19 @@ fun IpInfoCard(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
             ) {
-                Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(
+                    Icons.Default.ContentCopy,
+                    null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
             }
             Icon(Icons.Default.ChevronRight, null, tint = Color.White)
         }
     }
 }
 
-// ========== کارت دسترسی سریع ==========
+// ========== ✅ کارت دسترسی سریع ==========
 @Composable
 fun QuickActionCard(
     icon: ImageVector,
@@ -356,17 +521,10 @@ fun QuickActionCard(
         color = Color.Transparent
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(gradient).padding(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(16.dp)
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
-        }
-    }
-}
+                modifier
