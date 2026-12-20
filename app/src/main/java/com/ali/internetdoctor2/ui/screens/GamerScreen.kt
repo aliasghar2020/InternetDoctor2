@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamerScreen(navController: NavController) {
+    val context = LocalContext.current  // ✅ ✅ ✅ تعریف در بالای Composable
     val scope = rememberCoroutineScope()
     
     var pingResults by remember { mutableStateOf<List<PingResult>>(emptyList()) }
@@ -70,7 +72,8 @@ fun GamerScreen(navController: NavController) {
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.PurpleGradient,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = 12.dp
                 ) {
                     Text(
                         "🎮 حالت گیمر پیشرفته",
@@ -87,14 +90,15 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
+            // ✅ ✅ ✅ استفاده از context تعریف‌شده در بالا
             AnimatedCard(index = 1) {
                 Surface(
                     onClick = {
                         if (isBoosterActive) {
-                            GameBoosterService.stop(androidx.compose.ui.platform.LocalContext.current)
+                            GameBoosterService.stop(context)
                             isBoosterActive = false
                         } else {
-                            GameBoosterService.start(androidx.compose.ui.platform.LocalContext.current)
+                            GameBoosterService.start(context)
                             isBoosterActive = true
                             isMonitoring = true
                         }
@@ -260,7 +264,8 @@ fun GamerScreen(navController: NavController) {
                     AnimatedCard(index = 5) {
                         GradientCard(
                             gradient = AppGradients.SuccessGradient,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            elevation = 8.dp
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.EmojiEvents, null, tint = Color.White, modifier = Modifier.size(32.dp))
