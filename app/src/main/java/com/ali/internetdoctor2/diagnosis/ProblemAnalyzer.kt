@@ -24,6 +24,21 @@ class ProblemAnalyzer(private val context: Context) {
     suspend fun analyzeNetwork(server: TestServer = TestServer.GOOGLE_DNS): DiagnosisResult =
         withContext(Dispatchers.IO) {
             try {
+                // ✅ ✅ ✅ پیش‌تست: بررسی اتصال به اینترنت
+                val connectivity = checkConnectivity()
+                if (!connectivity.isConnected) {
+                    return@withContext DiagnosisResult(
+                        false,
+                        "❌ اتصال اینترنت قطع است!\n\n" +
+                        connectivity.message + "\n\n" +
+                        "💡 راه‌حل‌ها:\n" +
+                        "• WiFi یا داده موبایل را روشن کنید\n" +
+                        "• VPN را خاموش کنید\n" +
+                        "• حالت هواپیما را بررسی کنید",
+                        null, null
+                    )
+                }
+
                 val pingResult = measurePingRobust()
                 val downloadSpeed = measureDownloadRobust()
                 val uploadSpeed = measureUploadRobust()
@@ -37,13 +52,59 @@ class ProblemAnalyzer(private val context: Context) {
                     signalStrengthDbm = signalStrength,
                     jitterMs = pingResult.jitter
                 )
-                val result = evaluateQuality(quality, server)
+                val result = evaluateQuality(quality, server, connectivity)
                 saveLocationTest(result)
                 result
             } catch (e: Exception) {
                 DiagnosisResult(false, "❌ خطا در اندازه‌گیری:\n${e.message}", null, null)
             }
         }
+
+    // ✅ ✅ ✅ پیش‌تست اتصال به اینترنت
+    private data class ConnectivityCheck(
+        val isConnected: Boolean,
+        val isVpnActive: Boolean,
+        val connectionType: String,
+        val message: String
+    )
+
+    private fun checkConnectivity(): ConnectivityCheck {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val network = cm.activeNetwork
+            val caps = network?.let { cm.getNetworkCapabilities(it) }
+
+            if (caps == null) {
+                return ConnectivityCheck(false, false, "نامشخص", "هیچ اتصال فعالی وجود ندارد")
+            }
+
+            val isInternet = caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val isVpn = caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
+            val isWifi = caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+            val isCellular = caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
+
+            val type = when {
+                isVpn -> "VPN"
+                isWifi -> "WiFi"
+                isCellular -> "داده موبایل"
+                else -> "نامشخص"
+            }
+
+            if (!isInternet) {
+                return ConnectivityCheck(false, isVpn, type, "اتصال وجود دارد ولی اینترنت قطع است")
+            }
+
+            val message = when {
+                isVpn -> "⚠️ VPN روشن است - ممکن است نتایج را خراب کند"
+                isCellular -> "📱 اتصال از طریق داده موبایل"
+                else -> "✅ اتصال برقرار است"
+            }
+
+            ConnectivityCheck(true, isVpn, type, message)
+        } catch (e: Exception) {
+            ConnectivityCheck(true, false, "نامشخص", "خطا در بررسی اتصال")
+        }
+    }
 
     private fun saveLocationTest(result: DiagnosisResult) {
         try {
@@ -75,7 +136,6 @@ class ProblemAnalyzer(private val context: Context) {
         } catch (e: Exception) { }
     }
 
-    // ✅ ✅ ✅ پینگ واقعی با ICMP
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 4
@@ -130,26 +190,71 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ دانلود با سرورهای ایرانی + Google
+    // ✅ ✅ ✅ دانلود: ۳ روش مختلف برای اطمینان از نتیجه
     private fun measureDownloadRobust(): Double {
-        val urls = listOf(
-            // ✅ سرورهای ایرانی (حتماً کار می‌کنند)
+        // روش ۱: socket خام با IP های مستقیم (بدون DNS)
+        val rawSpeed = measureDownloadRawSocket()
+        if (rawSpeed > 0) return rawSpeed
+
+        // روش ۲: HTTP با سرورهای ایرانی
+        val iranUrls = listOf(
             "https://www.aparat.com" to 10_000L,
             "https://www.divar.ir" to 10_000L,
             "https://www.snapp.ir" to 10_000L,
             "https://www.digikala.com" to 10_000L,
-            // ✅ Google (معمولاً باز است)
-            "https://www.google.com" to 10_000L,
-            "https://dl.google.com/android/repository/repository2-1.xml" to 100_000L,
-            // ✅ CDN های جهانی
-            "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" to 100_000L,
-            "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" to 100_000L,
-            "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js" to 50_000L
+            "https://www.google.com" to 10_000L
         )
-
-        for ((u, minBytes) in urls) {
+        for ((u, minBytes) in iranUrls) {
             val speed = tryDownload(u, minBytes)
             if (speed > 0) return speed
+        }
+
+        // روش ۳: CDN های جهانی
+        val globalUrls = listOf(
+            "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" to 100_000L,
+            "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" to 100_000L,
+            "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js" to 50_000L,
+            "https://code.jquery.com/jquery-3.7.0.min.js" to 50_000L,
+            "https://dl.google.com/android/repository/repository2-1.xml" to 100_000L
+        )
+        for ((u, minBytes) in globalUrls) {
+            val speed = tryDownload(u, minBytes)
+            if (speed > 0) return speed
+        }
+
+        return 0.0
+    }
+
+    // ✅ ✅ ✅ socket خام - بدون DNS، بدون HTTPS
+    private fun measureDownloadRawSocket(): Double {
+        val servers = listOf(
+            Triple("178.216.249.133", 80, "digikala"),
+            Triple("185.143.33.33", 80, "aparat"),
+            Triple("142.250.185.196", 80, "google"),
+            Triple("104.16.0.0", 80, "cloudflare")
+        )
+        for ((ip, port, _) in servers) {
+            try {
+                val start = System.currentTimeMillis()
+                val socket = Socket()
+                socket.connect(InetSocketAddress(ip, port), 4000)
+                socket.soTimeout = 8000
+                val request = "GET / HTTP/1.1\r\nHost: $ip\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write(request.toByteArray())
+                val buffer = ByteArray(65536)
+                var totalBytes = 0L
+                var bytesRead: Int
+                while (socket.getInputStream().read(buffer).also { bytesRead = it } != -1) {
+                    totalBytes += bytesRead
+                    if (totalBytes >= 2_000_000) break
+                    if (System.currentTimeMillis() - start > 8000) break
+                }
+                socket.close()
+                val dur = (System.currentTimeMillis() - start) / 1000.0
+                if (dur > 0 && totalBytes > 10000) {
+                    return String.format("%.2f", (totalBytes * 8.0) / (dur * 1_000_000)).toDouble()
+                }
+            } catch (e: Exception) { continue }
         }
         return 0.0
     }
@@ -193,7 +298,6 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ آپلود با سرورهای مطمئن
     private fun measureUploadRobust(): Double {
         val urls = listOf(
             "https://httpbin.org/post",
@@ -239,7 +343,12 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
+    // ✅ ✅ ✅ ارزیابی کیفیت با توجه به نوع اتصال
+    private fun evaluateQuality(
+        quality: LineQuality,
+        server: TestServer,
+        connectivity: ConnectivityCheck
+    ): DiagnosisResult {
         val isHealthy = quality.pingMs <= 200 &&
                 quality.packetLossPercent <= 10.0 &&
                 quality.downloadSpeedMbps >= 1.0
@@ -257,6 +366,10 @@ class ProblemAnalyzer(private val context: Context) {
                 append("• نوع شبکه: ${mobileInfo.networkType}\n")
                 if (mobileInfo.isRoaming) append("• ⚠️ Roaming فعال است\n")
             }
+            // ✅ ✅ ✅ نمایش هشدار VPN
+            if (connectivity.isVpnActive) {
+                append("\n⚠️ **VPN روشن است** - نتایج ممکن است دقیق نباشند\n")
+            }
             append("\n")
             append("• پینگ: ${quality.pingMs} ms\n")
             append("• جیتر: ${quality.jitterMs} ms\n")
@@ -271,9 +384,14 @@ class ProblemAnalyzer(private val context: Context) {
             append("\n")
             if (!isHealthy) {
                 when {
-                    quality.pingMs > 200 -> append("⚠️ پینگ بالا - احتمال VPN یا نویز شبکه")
-                    quality.packetLossPercent > 10.0 -> append("⚠️ افت بسته - احتمال قطعی یا تداخل")
-                    quality.downloadSpeedMbps < 1.0 -> append("⚠️ سرعت پایین - نیاز به بهینه‌سازی")
+                    quality.downloadSpeedMbps < 1.0 && connectivity.isVpnActive ->
+                        append("❌ سرعت صفر + VPN روشن → VPN را خاموش کنید و دوباره تست کنید")
+                    quality.downloadSpeedMbps < 1.0 ->
+                        append("⚠️ سرعت پایین - نیاز به بهینه‌سازی")
+                    quality.pingMs > 200 ->
+                        append("⚠️ پینگ بالا - احتمال VPN یا نویز شبکه")
+                    quality.packetLossPercent > 10.0 ->
+                        append("⚠️ افت بسته - احتمال قطعی یا تداخل")
                 }
             } else {
                 append("✅ خط شما در وضعیت مناسبی قرار دارد")
