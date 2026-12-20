@@ -1,14 +1,14 @@
 package com.ali.internetdoctor2.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -309,5 +309,3 @@ fun GuideInfoRow(label: String, value: String) {
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
-
-private val CircleShape = androidx.compose.foundation.shape.CircleShape
