@@ -75,7 +75,7 @@ class ProblemAnalyzer(private val context: Context) {
         } catch (e: Exception) { }
     }
 
-    // ✅ ✅ ✅ پینگ واقعی با ICMP (ping command) - دقیق‌ترین روش
+    // ✅ ✅ ✅ پینگ واقعی با ICMP
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 4
@@ -87,7 +87,6 @@ class ProblemAnalyzer(private val context: Context) {
             if (ping > 0) {
                 times.add(ping)
             } else {
-                // fallback به TCP handshake
                 val tcp = tryTcpPing(host, 443, 2000)
                 if (tcp > 0) times.add(tcp)
             }
@@ -103,14 +102,12 @@ class ProblemAnalyzer(private val context: Context) {
         return PingResult(avgPing, packetLoss, jitter)
     }
 
-    // ✅ ✅ ✅ ICMP ping واقعی با parse خروجی ping command
     private fun realIcmpPing(host: String): Long {
         return try {
             val process = Runtime.getRuntime().exec("ping -c 3 -W 2 $host")
             val output = process.inputStream.bufferedReader().readText()
             process.waitFor()
             process.destroy()
-            // خروجی: rtt min/avg/max/mdev = 45.123/50.456/55.789/2.1 ms
             val regex = Regex("=\\s*([\\d.]+)/([\\d.]+)")
             val match = regex.find(output)
             val avg = match?.groupValues?.get(2)?.toDoubleOrNull() ?: -1.0
@@ -133,19 +130,21 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ دانلود با سرورهای مطمئن + چک responseCode + غیرفعال کردن gzip
+    // ✅ ✅ ✅ دانلود با سرورهای ایرانی + Google
     private fun measureDownloadRobust(): Double {
-        // (url, expectedMinBytes)
         val urls = listOf(
-            "https://proof.ovh.net/files/1Mb.dat" to 500_000L,
-            "http://speedtest.tele2.net/1MB.zip" to 500_000L,
-            "https://www.google.com" to 10_000L,
+            // ✅ سرورهای ایرانی (حتماً کار می‌کنند)
             "https://www.aparat.com" to 10_000L,
             "https://www.divar.ir" to 10_000L,
+            "https://www.snapp.ir" to 10_000L,
+            "https://www.digikala.com" to 10_000L,
+            // ✅ Google (معمولاً باز است)
+            "https://www.google.com" to 10_000L,
+            "https://dl.google.com/android/repository/repository2-1.xml" to 100_000L,
+            // ✅ CDN های جهانی
             "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" to 100_000L,
             "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" to 100_000L,
-            "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js" to 50_000L,
-            "https://code.jquery.com/jquery-3.7.0.min.js" to 50_000L
+            "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js" to 50_000L
         )
 
         for ((u, minBytes) in urls) {
@@ -164,11 +163,9 @@ class ProblemAnalyzer(private val context: Context) {
             conn.useCaches = false
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36")
-            // ✅ ✅ ✅ غیرفعال کردن gzip تا size واقعی بخوانیم
             conn.setRequestProperty("Accept-Encoding", "identity")
             conn.connect()
 
-            // ✅ چک responseCode قبل از خواندن
             val code = conn.responseCode
             if (code !in 200..299) {
                 conn.disconnect()
@@ -189,7 +186,6 @@ class ProblemAnalyzer(private val context: Context) {
             conn.disconnect()
 
             val dur = (System.currentTimeMillis() - start) / 1000.0
-            // ✅ حداقل bytes لازم برای اطمینان از سرعت واقعی
             if (dur <= 0 || total < minBytes) return 0.0
             String.format("%.2f", (total * 8.0) / (dur * 1_000_000)).toDouble()
         } catch (e: Exception) {
@@ -197,7 +193,7 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
-    // ✅ ✅ ✅ آپلود با سرورهای مطمئن + چک responseCode
+    // ✅ ✅ ✅ آپلود با سرورهای مطمئن
     private fun measureUploadRobust(): Double {
         val urls = listOf(
             "https://httpbin.org/post",
@@ -233,7 +229,6 @@ class ProblemAnalyzer(private val context: Context) {
             val code = conn.responseCode
             conn.disconnect()
 
-            // ✅ فقط اگر موفق بود سرعت را حساب کن
             if (code !in 200..299) return 0.0
 
             val dur = (System.currentTimeMillis() - start) / 1000.0
