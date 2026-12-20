@@ -48,28 +48,26 @@ class ProblemAnalyzer(private val context: Context) {
     private fun saveLocationTest(result: DiagnosisResult) {
         try {
             val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val location = try {
-                lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            } catch (e: SecurityException) { null } ?: try {
-                lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            } catch (e: SecurityException) { null }
+            val location = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
+                ?: try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
+                ?: try { lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) } catch (e: Exception) { null }
 
-            if (location != null && result.quality != null) {
+            if (result.quality != null) {
                 val q = result.quality!!
                 val repo = LocationTestRepository(context)
                 kotlinx.coroutines.runBlocking {
                     repo.addTest(
                         LocationTestResult(
                             id = System.currentTimeMillis(),
-                            latitude = location.latitude,
-                            longitude = location.longitude,
+                            latitude = location?.latitude ?: 0.0,
+                            longitude = location?.longitude ?: 0.0,
                             pingMs = q.pingMs,
                             downloadSpeed = q.downloadSpeedMbps,
                             uploadSpeed = q.uploadSpeedMbps,
                             signalDbm = q.signalStrengthDbm,
                             isHealthy = result.isHealthy,
                             timestamp = result.timestamp,
-                            locationName = "تست"
+                            locationName = if (location != null) "📍 موقعیت GPS" else "📍 بدون موقعیت"
                         )
                     )
                 }
@@ -77,14 +75,13 @@ class ProblemAnalyzer(private val context: Context) {
         } catch (e: Exception) { }
     }
 
-    // ✅ ✅ ✅ پینگ با سرورهای ایرانی و timeout کوتاه
+    // ✅ ✅ ✅ پینگ با IP های مستقیم ایرانی (بدون DNS)
     private fun measurePingRobust(): PingResult {
         val times = mutableListOf<Long>()
         val attempts = 6
-        // سرورهای نزدیک به ایران (بدون فیلتر)
         val tcpHosts = listOf(
-            "185.228.168.9",   // شکن - تهران
-            "45.156.127.174",  // رادار گیم - تهران
+            "185.228.168.9",   // شکن
+            "45.156.127.174",  // رادار گیم
             "1.1.1.1",         // Cloudflare
             "8.8.8.8",         // Google
             "178.216.249.133", // دیجی‌کالا
@@ -93,11 +90,8 @@ class ProblemAnalyzer(private val context: Context) {
 
         repeat(attempts) { i ->
             val host = tcpHosts[i % tcpHosts.size]
-            // روش ۱: TCP handshake به پورت 443
             if (tryTcpPing(host, 443, 1500, times)) return@repeat
-            // روش ۲: TCP handshake به پورت 80
             if (tryTcpPing(host, 80, 1500, times)) return@repeat
-            // روش ۳: HTTP HEAD
             tryHttpPing(times)
         }
 
@@ -119,9 +113,7 @@ class ProblemAnalyzer(private val context: Context) {
             times.add(System.currentTimeMillis() - start)
             socket.close()
             true
-        } catch (e: Exception) {
-            false
-        }
+        } catch (e: Exception) { false }
     }
 
     private fun tryHttpPing(times: MutableList<Long>) {
@@ -138,8 +130,13 @@ class ProblemAnalyzer(private val context: Context) {
         } catch (e: Exception) { }
     }
 
-    // ✅ ✅ ✅ دانلود با سرورهای ایرانی واقعی (قطعاً کار می‌کنند)
+    // ✅ ✅ ✅ دانلود: socket خام + HTTP (روش دوگانه)
     private fun measureDownloadRobust(): Double {
+        // روش ۱: socket خام با IP های مستقیم (سریع‌ترین)
+        val rawSpeed = measureDownloadRawSocket()
+        if (rawSpeed > 0) return rawSpeed
+
+        // روش ۲: HTTP با سرورهای ایرانی
         val urls = listOf(
             "https://www.aparat.com/",
             "https://www.divar.ir/",
@@ -150,10 +147,43 @@ class ProblemAnalyzer(private val context: Context) {
             "https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js",
             "https://code.jquery.com/jquery-3.7.0.min.js"
         )
-
         for (u in urls) {
             val speed = tryDownload(u)
             if (speed > 0) return speed
+        }
+        return 0.0
+    }
+
+    // ✅ ✅ ✅ socket خام - بدون DNS، بدون HTTPS
+    private fun measureDownloadRawSocket(): Double {
+        val servers = listOf(
+            Triple("178.216.249.133", 80, "digikala"),
+            Triple("185.143.33.33", 80, "aparat"),
+            Triple("185.166.105.105", 80, "snapp"),
+            Triple("142.250.185.196", 80, "google")
+        )
+        for ((ip, port, _) in servers) {
+            try {
+                val start = System.currentTimeMillis()
+                val socket = Socket()
+                socket.connect(InetSocketAddress(ip, port), 4000)
+                socket.soTimeout = 8000
+                val request = "GET / HTTP/1.1\r\nHost: $ip\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write(request.toByteArray())
+                val buffer = ByteArray(65536)
+                var totalBytes = 0L
+                var bytesRead: Int
+                while (socket.getInputStream().read(buffer).also { bytesRead = it } != -1) {
+                    totalBytes += bytesRead
+                    if (totalBytes >= 2_000_000) break
+                    if (System.currentTimeMillis() - start > 8000) break
+                }
+                socket.close()
+                val dur = (System.currentTimeMillis() - start) / 1000.0
+                if (dur > 0 && totalBytes > 10000) {
+                    return String.format("%.2f", (totalBytes * 8.0) / (dur * 1_000_000)).toDouble()
+                }
+            } catch (e: Exception) { continue }
         }
         return 0.0
     }
@@ -181,12 +211,9 @@ class ProblemAnalyzer(private val context: Context) {
             val dur = (System.currentTimeMillis() - start) / 1000.0
             if (dur <= 0 || total < 5000) return 0.0
             String.format("%.2f", (total * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) {
-            0.0
-        }
+        } catch (e: Exception) { 0.0 }
     }
 
-    // ✅ ✅ ✅ آپلود با سرورهای قابل دسترسی
     private fun measureUploadRobust(): Double {
         val urls = listOf(
             "https://jsonplaceholder.typicode.com/posts",
@@ -220,9 +247,7 @@ class ProblemAnalyzer(private val context: Context) {
             val dur = (System.currentTimeMillis() - start) / 1000.0
             if (dur <= 0) return 0.0
             String.format("%.2f", (size * 8.0) / (dur * 1_000_000)).toDouble()
-        } catch (e: Exception) {
-            0.0
-        }
+        } catch (e: Exception) { 0.0 }
     }
 
     private fun evaluateQuality(quality: LineQuality, server: TestServer): DiagnosisResult {
