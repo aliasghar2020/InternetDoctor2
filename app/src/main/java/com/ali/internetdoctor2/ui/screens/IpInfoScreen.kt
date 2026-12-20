@@ -92,11 +92,11 @@ fun IpInfoScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.BlueGradient,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
                 ) {
                     Text(
                         "🌐 اطلاعات IP شما",
@@ -138,12 +138,12 @@ fun IpInfoScreen(navController: NavController) {
             }
 
             ipInfo?.let { info ->
-                // ✅ کارت IP با دکمه کپی
+                val ipType = if (info.ip.contains(":")) "IPv6" else "IPv4"
                 AnimatedCard(index = 1) {
                     GradientCard(
-                        gradient = AppGradients.SuccessGradient,
+                        gradient = if (ipType == "IPv6") AppGradients.PurpleGradient else AppGradients.SuccessGradient,
                         modifier = Modifier.fillMaxWidth(),
-                        elevation = 12.dp
+                        elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -152,7 +152,7 @@ fun IpInfoScreen(navController: NavController) {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "IP عمومی شما",
+                                    "IP عمومی شما ($ipType)",
                                     color = Color.White.copy(alpha = 0.9f),
                                     fontSize = 13.sp
                                 )
@@ -160,7 +160,7 @@ fun IpInfoScreen(navController: NavController) {
                                 Text(
                                     info.ip,
                                     color = Color.White,
-                                    fontSize = 28.sp,
+                                    fontSize = if (ipType == "IPv6") 16.sp else 28.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -178,7 +178,6 @@ fun IpInfoScreen(navController: NavController) {
                     }
                 }
 
-                // ✅ کارت اطلاعات ISP
                 AnimatedCard(index = 2) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -209,7 +208,6 @@ fun IpInfoScreen(navController: NavController) {
                     }
                 }
 
-                // ✅ کارت مختصات
                 if (info.latitude != 0.0 && info.longitude != 0.0) {
                     AnimatedCard(index = 3) {
                         Card(
@@ -255,7 +253,6 @@ fun IpInfoScreen(navController: NavController) {
                     }
                 }
 
-                // ✅ دکمه‌های پایین
                 AnimatedCard(index = 4) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -306,5 +303,16 @@ fun IpInfoScreen(navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
