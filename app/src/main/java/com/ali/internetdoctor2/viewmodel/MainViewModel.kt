@@ -1,351 +1,459 @@
-package com.ali.internetdoctor2.ui.screens
+package com.ali.internetdoctor2.viewmodel
 
+import android.app.Application
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
-import com.ali.internetdoctor2.ui.theme.*
-import com.ali.internetdoctor2.viewmodel.MainViewModel
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.ali.internetdoctor2.data.DiagnosisResult
+import com.ali.internetdoctor2.data.HistoryItem
+import com.ali.internetdoctor2.data.HistoryRepository
+import com.ali.internetdoctor2.data.ModemDataStore
+import com.ali.internetdoctor2.data.TestServer
+import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
+import com.ali.internetdoctor2.network.AdvancedNetworkInfo
+import com.ali.internetdoctor2.network.ConnectedDevice
+import com.ali.internetdoctor2.network.DNSLeakResult
+import com.ali.internetdoctor2.network.GamerNetworkInfo
+import com.ali.internetdoctor2.network.GamerTestResult
+import com.ali.internetdoctor2.network.IpInfo
+import com.ali.internetdoctor2.network.IpInfoManager
+import com.ali.internetdoctor2.network.ISPInfo
+import com.ali.internetdoctor2.network.MobileNetworkInfo
+import com.ali.internetdoctor2.network.ModemConfig
+import com.ali.internetdoctor2.network.ModemController
+import com.ali.internetdoctor2.network.NATType
+import com.ali.internetdoctor2.network.NetworkInfoProvider
+import com.ali.internetdoctor2.service.AutoTestManager
+import com.ali.internetdoctor2.service.NetworkMonitorService
+import com.ali.internetdoctor2.utils.LanguageManager
+import com.ali.internetdoctor2.utils.PdfReportGenerator
+import com.ali.internetdoctor2.utils.ThemeManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) {
-    val context = LocalContext.current
-    val deviceList by viewModel.deviceList.collectAsState()
-    val isScanning by viewModel.isScanning.collectAsState()
-    val isBlocking by viewModel.isBlocking.collectAsState()
-    val myMacAddress by viewModel.myMacAddress.collectAsState()
-    val controlMessage by viewModel.controlMessage.collectAsState()
-    val modemConfig by viewModel.modemConfig.collectAsState()
+class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    // ✅ ✅ ✅ تشخیص نوع اتصال فعلی
-    val connectionInfo = remember {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork
-        val caps = network?.let { cm.getNetworkCapabilities(it) }
-        val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        val isCellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-        val isVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-        Triple(isWifi, isCellular, isVpn)
+    private val _diagnosisResult = MutableStateFlow<DiagnosisResult?>(null)
+    val diagnosisResult: StateFlow<DiagnosisResult?> = _diagnosisResult
+
+    private val _selectedServer = MutableStateFlow(TestServer.GOOGLE_DNS)
+    val selectedServer: StateFlow<TestServer> = _selectedServer
+
+    private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
+    val history: StateFlow<List<HistoryItem>> = _history
+
+    private val _isAnalyzing = MutableStateFlow(false)
+    val isAnalyzing: StateFlow<Boolean> = _isAnalyzing
+
+    private val _isMonitoring = MutableStateFlow(false)
+    val isMonitoring: StateFlow<Boolean> = _isMonitoring
+
+    private val _ispInfo = MutableStateFlow<ISPInfo?>(null)
+    val ispInfo: StateFlow<ISPInfo?> = _ispInfo
+
+    private val _dnsLeakResult = MutableStateFlow<DNSLeakResult?>(null)
+    val dnsLeakResult: StateFlow<DNSLeakResult?> = _dnsLeakResult
+
+    private val _hasIPv6 = MutableStateFlow(false)
+    val hasIPv6: StateFlow<Boolean> = _hasIPv6
+
+    private val _natType = MutableStateFlow<NATType?>(null)
+    val natType: StateFlow<NATType?> = _natType
+
+    private val _isAdvancedLoading = MutableStateFlow(false)
+    val isAdvancedLoading: StateFlow<Boolean> = _isAdvancedLoading
+
+    private val _language = MutableStateFlow("fa")
+    val language: StateFlow<String> = _language
+
+    private val _pdfFile = MutableStateFlow<File?>(null)
+    val pdfFile: StateFlow<File?> = _pdfFile
+
+    private val _pdfMessage = MutableStateFlow<String?>(null)
+    val pdfMessage: StateFlow<String?> = _pdfMessage
+
+    private val _gamerTestResult = MutableStateFlow<GamerTestResult?>(null)
+    val gamerTestResult: StateFlow<GamerTestResult?> = _gamerTestResult
+
+    private val _isOptimizingModem = MutableStateFlow(false)
+    val isOptimizingModem: StateFlow<Boolean> = _isOptimizingModem
+
+    private val _modemOptimizeMessage = MutableStateFlow<String?>(null)
+    val modemOptimizeMessage: StateFlow<String?> = _modemOptimizeMessage
+
+    private val _modemConfig = MutableStateFlow<ModemConfig?>(null)
+    val modemConfig: StateFlow<ModemConfig?> = _modemConfig
+
+    private val _deviceList = MutableStateFlow<List<ConnectedDevice>>(emptyList())
+    val deviceList: StateFlow<List<ConnectedDevice>> = _deviceList
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning
+
+    private val _isBlocking = MutableStateFlow(false)
+    val isBlocking: StateFlow<Boolean> = _isBlocking
+
+    private val _myMacAddress = MutableStateFlow("")
+    val myMacAddress: StateFlow<String> = _myMacAddress
+
+    private val _controlMessage = MutableStateFlow<String?>(null)
+    val controlMessage: StateFlow<String?> = _controlMessage
+
+    private val _isAutoTestEnabled = MutableStateFlow(false)
+    val isAutoTestEnabled: StateFlow<Boolean> = _isAutoTestEnabled
+
+    private val _autoTestInterval = MutableStateFlow(30)
+    val autoTestInterval: StateFlow<Int> = _autoTestInterval
+
+    private val _themeMode = MutableStateFlow(ThemeManager.ThemeMode.SYSTEM)
+    val themeMode: StateFlow<ThemeManager.ThemeMode> = _themeMode
+
+    private val _mobileNetworkInfo = MutableStateFlow<MobileNetworkInfo?>(null)
+    val mobileNetworkInfo: StateFlow<MobileNetworkInfo?> = _mobileNetworkInfo
+
+    private val _ipInfo = MutableStateFlow<IpInfo?>(null)
+    val ipInfo: StateFlow<IpInfo?> = _ipInfo
+
+    private val analyzer = ProblemAnalyzer(application)
+    private val networkInfoProvider = NetworkInfoProvider(application)
+    private val historyRepository = HistoryRepository(application)
+    private val advancedNetworkInfo = AdvancedNetworkInfo(application)
+    private val gamerNetworkInfo = GamerNetworkInfo()
+    private val modemController = ModemController()
+    private val modemDataStore = ModemDataStore(application)
+    private val ipInfoManager = IpInfoManager(application)
+    private val app = application
+
+    init {
+        loadHistory()
+        _language.value = LanguageManager.getLanguage(application)
+        viewModelScope.launch {
+            modemDataStore.getModemConfig().collect { config ->
+                _modemConfig.value = config
+            }
+        }
+        _isAutoTestEnabled.value = AutoTestManager.isAutoTestEnabled(application)
+        _autoTestInterval.value = AutoTestManager.getIntervalMinutes(application)
+        _themeMode.value = ThemeManager.loadTheme(application)
+        _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
+        _ipInfo.value = ipInfoManager.getCachedIpInfo()
     }
-    val (isWifiConnected, isCellularConnected, isVpnActive) = connectionInfo
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.MobileOff, null, tint = AppColors.Error)
-                        Spacer(Modifier.width(8.dp))
-                        Text("کنترل دستگاه‌ها", fontWeight = FontWeight.Bold)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, "بازگشت")
-                    }
-                }
+    private fun loadHistory() {
+        viewModelScope.launch {
+            historyRepository.historyFlow.collect { items -> _history.value = items }
+        }
+    }
+
+    fun diagnoseNetwork() {
+        viewModelScope.launch {
+            _isAnalyzing.value = true
+            try {
+                val result = analyzer.analyzeNetwork(_selectedServer.value)
+                _diagnosisResult.value = result
+                _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
+                addToHistory(result)
+            } catch (e: Exception) {
+                _diagnosisResult.value = DiagnosisResult(false, "خطا: ${e.message}", null, null)
+            } finally {
+                _isAnalyzing.value = false
+            }
+        }
+    }
+
+    fun selectServer(server: TestServer) {
+        _selectedServer.value = server
+    }
+
+    private suspend fun addToHistory(result: DiagnosisResult) {
+        result.quality?.let { q ->
+            historyRepository.addItem(
+                HistoryItem(
+                    id = System.currentTimeMillis(),
+                    pingMs = q.pingMs,
+                    downloadSpeed = q.downloadSpeedMbps,
+                    uploadSpeed = q.uploadSpeedMbps,
+                    packetLoss = q.packetLossPercent,
+                    signalDbm = q.signalStrengthDbm,
+                    jitterMs = q.jitterMs,
+                    isHealthy = result.isHealthy,
+                    timestamp = result.timestamp
+                )
             )
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // هدر
-            AnimatedCard(index = 0) {
-                GradientCard(gradient = AppGradients.ErrorGradient, modifier = Modifier.fillMaxWidth()) {
-                    Text("🚫 قطع اینترنت بقیه", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("فقط شما به اینترنت دسترسی داشته باشید", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "💡 این قابلیت روی مودم شما کار می‌کند. برای استفاده از MAC Filtering باید رمز مودم را داشته باشید و به همان وای‌فای متصل باشید.",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 12.sp
-                    )
-                }
-            }
+    }
 
-            // ✅ ✅ ✅ هشدار اگر به WiFi مودم وصل نیست
-            if (!isWifiConnected) {
-                AnimatedCard(index = 1) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Warning, null, tint = Color(0xFF856404), modifier = Modifier.size(28.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("⚠️ به WiFi مودم متصل نیستید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF856404))
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                when {
-                                    isVpnActive -> "VPN شما روشن است و به داده موبایل وصل هستید.\n\n" +
-                                        "💡 برای استفاده از این قابلیت:\n" +
-                                        "• VPN را خاموش کنید\n" +
-                                        "• به WiFi مودم متصل شوید\n" +
-                                        "• سپس دوباره تست کنید"
-                                    isCellularConnected -> "شما به داده موبایل (4G/5G) متصل هستید، نه WiFi مودم.\n\n" +
-                                        "💡 برای استفاده از این قابلیت:\n" +
-                                        "• به WiFi مودم متصل شوید\n" +
-                                        "• مطمئن شوید IP مودم (192.168.1.1) در دسترس است\n" +
-                                        "• سپس دوباره تست کنید"
-                                    else -> "برای استفاده از این قابلیت، باید به WiFi مودم متصل باشید."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFF856404)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // وضعیت شما
-            AnimatedCard(index = 2) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AppShapes.CardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconBadge(icon = Icons.Default.Wifi, backgroundColor = AppColors.Teal, iconColor = AppColors.Teal, size = 40.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Text("📱 وضعیت شما", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        StatusRow("مودم ذخیره‌شده", if (modemConfig != null) "✅ ${modemConfig!!.brand} (${modemConfig!!.ipAddress})" else "❌ تنظیم نشده")
-                        StatusRow("گوشی شما MAC", if (myMacAddress.isNotEmpty()) "✅ $myMacAddress" else "⏳ شناسایی نشده")
-                        StatusRow("حالت فعلی", if (isBlocking) "🔴 قطع بقیه" else "🟢 همه متصل هستند")
-                        StatusRow("نوع اتصال", when {
-                            isVpnActive -> "🌐 VPN"
-                            isWifiConnected -> "📶 WiFi"
-                            isCellularConnected -> "📱 داده موبایل"
-                            else -> "❌ نامشخص"
-                        })
-                    }
-                }
-            }
-
-            // دکمه خواندن لیست
-            AnimatedCard(index = 3) {
-                Button(
-                    onClick = { viewModel.scanDevices() },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = AppShapes.ButtonShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary, contentColor = Color.White),
-                    enabled = !isScanning && isWifiConnected && !isVpnActive
-                ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text("در حال اسکن...", color = Color.White, fontWeight = FontWeight.Bold)
-                    } else {
-                        Icon(Icons.Default.Search, null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text("خواندن لیست دستگاه‌های متصل", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            // ✅ ✅ ✅ پیام خطا با راهنمای بهتر
-            controlMessage?.let { msg ->
-                AnimatedCard(index = 4) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = when {
-                                msg.startsWith("✅") -> MaterialTheme.colorScheme.primaryContainer
-                                msg.startsWith("❌") -> MaterialTheme.colorScheme.errorContainer
-                                else -> Color(0xFFFFF3CD)
-                            }
-                        )
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                when {
-                                    msg.startsWith("✅") -> Icons.Default.CheckCircle
-                                    msg.startsWith("❌") -> Icons.Default.Error
-                                    else -> Icons.Default.Warning
-                                },
-                                null,
-                                tint = when {
-                                    msg.startsWith("✅") -> AppColors.Success
-                                    msg.startsWith("❌") -> AppColors.Error
-                                    else -> Color(0xFF856404)
-                                }
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(msg, style = MaterialTheme.typography.bodyMedium)
-                                // ✅ ✅ ✅ راهنمای اضافی برای خطاهای رایج
-                                if (msg.contains("MAC") && msg.contains("شناسایی نشد")) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "💡 راه‌حل‌ها:\n" +
-                                        "• به WiFi مودم وصل شوید (نه داده موبایل)\n" +
-                                        "• VPN را خاموش کنید\n" +
-                                        "• مودم را ریستارت کنید\n" +
-                                        "• یا از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF856404)
-                                    )
-                                }
-                                if (msg.contains("اتصال") && msg.contains("ناموفق")) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "💡 راه‌حل‌ها:\n" +
-                                        "• IP مودم را چک کنید (192.168.1.1 یا 192.168.0.1)\n" +
-                                        "• رمز مودم را از پشت دستگاه بخوانید\n" +
-                                        "• VPN را خاموش کنید\n" +
-                                        "• مطمئن شوید به همان WiFi وصل هستید",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF856404)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // لیست دستگاه‌ها
-            if (deviceList.isNotEmpty()) {
-                AnimatedCard(index = 5) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("📱 دستگاه‌های متصل (${deviceList.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(12.dp))
-                            deviceList.forEach { device ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
-                                        Text(device.deviceName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(device.ipAddress, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text(device.macAddress, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // دکمه قطع سایر دستگاه‌ها
-            AnimatedCard(index = 6) {
-                Button(
-                    onClick = {
-                        if (myMacAddress.isEmpty()) {
-                            viewModel.scanDevices()
-                        } else {
-                            viewModel.blockAllOtherDevices()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = AppShapes.ButtonShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Purple, contentColor = Color.White),
-                    enabled = !isScanning && isWifiConnected && !isVpnActive && modemConfig != null
-                ) {
-                    Icon(Icons.Default.Block, null, tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (isBlocking) "بازگردانی اتصال" else "قطع سایر دستگاه‌ها", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            if (isBlocking) {
-                AnimatedCard(index = 7) {
-                    Button(
-                        onClick = { viewModel.restoreAllDevices() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = AppShapes.ButtonShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Success, contentColor = Color.White)
-                    ) {
-                        Icon(Icons.Default.Refresh, null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text("بازگردانی همه دستگاه‌ها", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            // دکمه تغییر اطلاعات مودم
-            AnimatedCard(index = 8) {
-                OutlinedButton(
-                    onClick = { navController.navigate("modem_optimizer") },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = AppShapes.ButtonShape,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.Primary)
-                ) {
-                    Icon(Icons.Default.Settings, null, tint = AppColors.Primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("تغییر اطلاعات مودم", color = AppColors.Primary, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            // ✅ ✅ ✅ پنل مودم (راه‌حل جایگزین)
-            AnimatedCard(index = 9) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = AppShapes.CardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("💡 اگر این قابلیت کار نکرد:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text("• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید", style = MaterialTheme.typography.bodySmall)
-                        Text("• به بخش MAC Filtering بروید", style = MaterialTheme.typography.bodySmall)
-                        Text("• گوشی خود را در لیست سفید قرار دهید", style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { navController.navigate("modem_list") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = AppShapes.ButtonShape
-                        ) {
-                            Icon(Icons.Default.Language, null, tint = AppColors.Primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text("باز کردن پنل مودم", color = AppColors.Primary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
+    fun clearHistory() {
+        viewModelScope.launch {
+            historyRepository.clearHistory()
         }
     }
-}
 
-@Composable
-fun StatusRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    fun toggleMonitoring() {
+        if (_isMonitoring.value) {
+            NetworkMonitorService.stop(app)
+            _isMonitoring.value = false
+        } else {
+            NetworkMonitorService.start(app)
+            _isMonitoring.value = true
+        }
+    }
+
+    suspend fun runAdvancedTests() {
+        _isAdvancedLoading.value = true
+        try {
+            _ispInfo.value = advancedNetworkInfo.getISPInfo()
+            _dnsLeakResult.value = advancedNetworkInfo.testDNSLeak()
+            _hasIPv6.value = advancedNetworkInfo.testIPv6()
+            _natType.value = advancedNetworkInfo.detectNATType()
+        } catch (e: Exception) {
+        } finally {
+            _isAdvancedLoading.value = false
+        }
+    }
+
+    fun runGamerTest() {
+        viewModelScope.launch {
+            _gamerTestResult.value = gamerNetworkInfo.runGamerTest()
+        }
+    }
+
+    fun changeLanguage(lang: String) {
+        _language.value = lang
+        LanguageManager.setLanguage(getApplication(), lang)
+    }
+
+    fun exportPdf(result: DiagnosisResult) {
+        viewModelScope.launch {
+            val file = PdfReportGenerator.generateReport(getApplication(), result, _history.value, _language.value)
+            if (file != null) {
+                val saved = PdfReportGenerator.saveToDownloads(getApplication(), file)
+                _pdfMessage.value = if (saved) "✅ در پوشه Downloads ذخیره شد" else "⚠️ فایل ساخته شد ولی ذخیره نشد"
+            } else {
+                _pdfMessage.value = "❌ خطا در ساخت PDF"
+            }
+            _pdfFile.value = file
+        }
+    }
+
+    fun clearPdfFile() {
+        _pdfFile.value = null
+    }
+
+    fun clearPdfMessage() {
+        _pdfMessage.value = null
+    }
+
+    fun applyModemOptimization(config: ModemConfig) {
+        viewModelScope.launch {
+            _isOptimizingModem.value = true
+            _modemOptimizeMessage.value = null
+            try {
+                val connectResult = modemController.connect(config)
+                if (connectResult.isSuccess) {
+                    val optimizeResult = modemController.optimizeWifi(config)
+                    _modemOptimizeMessage.value = if (optimizeResult.isSuccess) {
+                        "✅ ${optimizeResult.getOrDefault("")}"
+                    } else {
+                        "❌ خطا در اعمال تنظیمات:\n${optimizeResult.exceptionOrNull()?.message}"
+                    }
+                } else {
+                    _modemOptimizeMessage.value = "❌ اتصال ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _modemOptimizeMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isOptimizingModem.value = false
+            }
+        }
+    }
+
+    fun clearModemOptimizeMessage() {
+        _modemOptimizeMessage.value = null
+    }
+
+    fun setModemConfig(brand: String, username: String, password: String, ip: String) {
+        val config = ModemConfig(brand, username, password, ip)
+        _modemConfig.value = config
+        viewModelScope.launch {
+            modemDataStore.saveModemConfig(brand, username, password, ip)
+        }
+    }
+
+    private fun getMyWifiIp(): String {
+        return try {
+            val wifiManager = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val ipInt = wifiManager.connectionInfo.ipAddress
+            if (ipInt == 0) "" else
+                "${ipInt and 0xFF}.${(ipInt shr 8) and 0xFF}." +
+                "${(ipInt shr 16) and 0xFF}.${(ipInt shr 24) and 0xFF}"
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun scanDevices() {
+        val config = _modemConfig.value ?: run {
+            _controlMessage.value = "❌ ابتدا مودم را در صفحه بهینه‌ساز تنظیم کنید"
+            return
+        }
+        viewModelScope.launch {
+            _isScanning.value = true
+            _controlMessage.value = null
+            try {
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _isScanning.value = false
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}"
+                    return@launch
+                }
+                val devicesResult = modemController.getConnectedDevices(config)
+                if (!devicesResult.isSuccess) {
+                    _isScanning.value = false
+                    _controlMessage.value = "❌ خطا در خواندن لیست دستگاه‌ها:\n${devicesResult.exceptionOrNull()?.message}"
+                    return@launch
+                }
+                val devices = devicesResult.getOrDefault(emptyList())
+                _deviceList.value = devices
+
+                val myIp = getMyWifiIp()
+                var foundMac = ""
+
+                if (myIp.isNotEmpty()) {
+                    val myDevice = devices.firstOrNull { d ->
+                        d.ipAddress.trim() == myIp.trim()
+                    }
+                    foundMac = myDevice?.macAddress ?: ""
+                }
+
+                if (foundMac.isEmpty()) {
+                    try {
+                        val wifiManager = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        @Suppress("DEPRECATION")
+                        val mac = wifiManager.connectionInfo.macAddress
+                        if (mac != null && mac != "02:00:00:00:00:00") {
+                            foundMac = mac
+                        }
+                    } catch (e: Exception) { }
+                }
+
+                if (foundMac.isEmpty()) {
+                    try {
+                        val file = java.io.File("/sys/class/net/wlan0/address")
+                        if (file.exists()) {
+                            val mac = file.readText().trim()
+                            if (mac.isNotEmpty() && mac != "02:00:00:00:00:00") {
+                                foundMac = mac
+                            }
+                        }
+                    } catch (e: Exception) { }
+                }
+
+                if (foundMac.isNotEmpty()) {
+                    _myMacAddress.value = foundMac
+                    _controlMessage.value = "✅ ${devices.size} دستگاه یافت شد. MAC گوشی شما: $foundMac"
+                } else {
+                    _controlMessage.value = "⚠️ ${devices.size} دستگاه یافت شد ولی MAC گوشی شما شناسایی نشد.\n\n" +
+                        "💡 دلایل:\n" +
+                        "• به WiFi مودم وصل نیستید\n" +
+                        "• VPN روشن است\n" +
+                        "• گوشی MAC تصادفی استفاده می‌کند\n\n" +
+                        "🔧 راه‌حل: از پنل مودم استفاده کنید"
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun blockAllOtherDevices() {
+        val config = _modemConfig.value ?: return
+        val myMac = _myMacAddress.value
+        if (myMac.isEmpty()) {
+            _controlMessage.value = "❌ ابتدا MAC گوشی خود را شناسایی کنید"
+            return
+        }
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق"
+                    return@launch
+                }
+                val result = modemController.enableMacFiltering(config, myMac)
+                _controlMessage.value = if (result.isSuccess) {
+                    _isBlocking.value = true
+                    "✅ ${result.getOrDefault("")}"
+                } else {
+                    "❌ ${result.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun restoreAllDevices() {
+        val config = _modemConfig.value ?: return
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                val connectResult = modemController.connect(config)
+                if (!connectResult.isSuccess) {
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق"
+                    return@launch
+                }
+                val result = modemController.disableMacFiltering(config)
+                _controlMessage.value = if (result.isSuccess) {
+                    _isBlocking.value = false
+                    "✅ ${result.getOrDefault("")}"
+                } else {
+                    "❌ ${result.exceptionOrNull()?.message}"
+                }
+            } catch (e: Exception) {
+                _controlMessage.value = "❌ خطا: ${e.message}"
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun clearControlMessage() {
+        _controlMessage.value = null
+    }
+
+    fun toggleAutoTest(enabled: Boolean, intervalMinutes: Int = 30) {
+        if (enabled) {
+            AutoTestManager.enableAutoTest(app, intervalMinutes)
+        } else {
+            AutoTestManager.disableAutoTest(app)
+        }
+        _isAutoTestEnabled.value = enabled
+        _autoTestInterval.value = intervalMinutes
+    }
+
+    fun setTheme(theme: ThemeManager.ThemeMode) {
+        ThemeManager.setTheme(app, theme)
+        _themeMode.value = theme
+    }
+
+    fun getMobileNetworkInfo(): MobileNetworkInfo? {
+        return networkInfoProvider.getMobileNetworkInfo()
+    }
+
+    suspend fun refreshIpInfo() {
+        _ipInfo.value = ipInfoManager.getIpInfo()
+    }
+
+    fun getCachedIpInfo(): IpInfo? {
+        return ipInfoManager.getCachedIpInfo()
     }
 }
