@@ -37,13 +37,15 @@ class IpInfoManager(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /**
-     * ✅ دریافت IP از چند سرور با fallback
+     * ✅ ✅ ✅ دریافت IP از سرورهای جایگزین که در ایران کار می‌کنند
      */
     suspend fun getIpInfo(): IpInfo = withContext(Dispatchers.IO) {
+        // ✅ سرورهای جایگزین به ترتیب اولویت
         val urls = listOf(
+            "https://ip-api.com/json/?fields=status,message,country,regionName,city,lat,lon,isp,org,query",
+            "https://api.ip.sb/geoip",
             "https://ipinfo.io/json",
-            "https://api.ipify.org?format=json",
-            "https://httpbin.org/ip",
+            "https://ipapi.co/json/",
             "https://api.my-ip.io/v2/ip.json"
         )
 
@@ -60,10 +62,33 @@ class IpInfoManager(private val context: Context) {
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
                 val response = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
 
-                if (url.contains("ipinfo")) {
+                Log.d("IpInfoManager", "Response from $url: $response")
+
+                if (url.contains("ip-api.com")) {
+                    val json = JSONObject(response)
+                    if (json.optString("status") == "success") {
+                        ip = json.optString("query", ip)
+                        isp = json.optString("isp", isp)
+                        city = json.optString("city", city)
+                        country = json.optString("country", country)
+                        org = json.optString("org", org)
+                        lat = json.optDouble("lat", 0.0)
+                        lng = json.optDouble("lon", 0.0)
+                    }
+                } else if (url.contains("ip.sb")) {
+                    val json = JSONObject(response)
+                    ip = json.optString("ip", ip)
+                    isp = json.optString("isp", isp)
+                    city = json.optString("city", city)
+                    country = json.optString("country", country)
+                    org = json.optString("organization", org)
+                    lat = json.optDouble("latitude", 0.0)
+                    lng = json.optDouble("longitude", 0.0)
+                } else if (url.contains("ipinfo")) {
                     val json = JSONObject(response)
                     ip = json.optString("ip", ip)
                     isp = json.optString("org", isp)
@@ -76,9 +101,15 @@ class IpInfoManager(private val context: Context) {
                         lat = parts[0].toDoubleOrNull() ?: 0.0
                         lng = parts[1].toDoubleOrNull() ?: 0.0
                     }
-                } else if (url.contains("ipify") || url.contains("httpbin")) {
+                } else if (url.contains("ipapi.co")) {
                     val json = JSONObject(response)
-                    ip = json.optString("ip", json.optString("origin", ip))
+                    ip = json.optString("ip", ip)
+                    isp = json.optString("org", isp)
+                    city = json.optString("city", city)
+                    country = json.optString("country_name", country)
+                    org = json.optString("org", org)
+                    lat = json.optDouble("latitude", 0.0)
+                    lng = json.optDouble("longitude", 0.0)
                 } else if (url.contains("my-ip")) {
                     val json = JSONObject(response)
                     ip = json.optString("ip", ip)
@@ -86,7 +117,7 @@ class IpInfoManager(private val context: Context) {
 
                 if (ip != "نامشخص") break
             } catch (e: Exception) {
-                Log.d("IpInfoManager", "Failed to get IP from $url: ${e.message}")
+                Log.d("IpInfoManager", "Failed: ${e.message}")
                 continue
             }
         }
@@ -97,9 +128,6 @@ class IpInfoManager(private val context: Context) {
         IpInfo(ip, isp, city, country, org, lat, lng)
     }
 
-    /**
-     * ✅ دریافت IP از cache (سریع)
-     */
     fun getCachedIpInfo(): IpInfo? {
         val ip = prefs.getString(KEY_LAST_IP, null) ?: return null
         return IpInfo(
@@ -114,9 +142,6 @@ class IpInfoManager(private val context: Context) {
         )
     }
 
-    /**
-     * ✅ بررسی تغییر IP
-     */
     fun hasIpChanged(newIp: String): Boolean {
         val lastIp = prefs.getString(KEY_LAST_IP, null)
         return lastIp != null && lastIp != newIp
