@@ -46,7 +46,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
     val pdfMessage by viewModel.pdfMessage.collectAsState()
     val context = LocalContext.current
 
-    // ✅ تشخیص AI
     val aiDiagnosis = remember(result) {
         result?.quality?.let { q ->
             val provider = com.ali.internetdoctor2.network.NetworkInfoProvider(context)
@@ -101,12 +100,11 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // هدر با گیج امتیاز
                 AnimatedCard(index = 0) {
                     GradientCard(
                         gradient = if (diagnosis.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient,
                         modifier = Modifier.fillMaxWidth(),
-                        elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد: Int → Dp
+                        elevation = 12.dp
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -230,7 +228,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ بخش تشخیص AI
                 if (aiDiagnosis.isNotEmpty()) {
                     AnimatedCard(index = 4) {
                         GradientCard(gradient = AppGradients.PurpleGradient, modifier = Modifier.fillMaxWidth(), elevation = 8.dp) {
@@ -260,12 +257,10 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // کارت وضعیت اتصال
                 AnimatedCard(index = 10) {
                     ConnectionStatusCard(viewModel = viewModel)
                 }
 
-                // خلاصه
                 AnimatedCard(index = 11) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -284,7 +279,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // پیشنهاد بهینه‌سازی
                 diagnosis.suggestedSettings?.let { s ->
                     AnimatedCard(index = 12) {
                         GradientCard(gradient = AppGradients.WarningGradient, modifier = Modifier.fillMaxWidth(), elevation = 8.dp) {
@@ -302,7 +296,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ دکمه ساخت تصویر نتایج
                 AnimatedCard(index = 13) {
                     Button(
                         onClick = {
@@ -327,7 +320,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // دکمه اشتراک‌گذاری متن
                 AnimatedCard(index = 14) {
                     Button(
                         onClick = {
@@ -386,7 +378,6 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 Spacer(Modifier.height(16.dp))
             }
         } ?: run {
-            // صفحه لودینگ
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val infinite = rememberInfiniteTransition(label = "load")
@@ -620,16 +611,5 @@ fun SuggestionRow(label: String, value: String) {
     ) {
         Text("• $label", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
-
-@Composable
-fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
