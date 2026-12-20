@@ -9,14 +9,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
@@ -33,6 +29,7 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.IpMonitorService
 import com.ali.internetdoctor2.ui.theme.*
+import com.ali.internetdoctor2.utils.ThemeManager  // ✅ ✅ ✅ import اضافه شد
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
