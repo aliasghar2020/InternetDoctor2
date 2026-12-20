@@ -15,9 +15,6 @@ enum class Severity { CRITICAL, HIGH, MEDIUM, LOW, NONE }
 
 class AiProblemDetector {
 
-    /**
-     * ✅ ✅ ✅ تحلیل هوشمند مشکلات شبکه با الگوهای یادگیری
-     */
     fun analyze(
         quality: LineQuality,
         connectionType: ConnectionType,
@@ -152,8 +149,8 @@ class AiProblemDetector {
             )
         }
 
-        // الگو ۸: همه چیز خوب
-        if (diagnosis.isEmpty) {
+        // ✅ الگو ۸: همه چیز خوب - اصلاح isEmpty()
+        if (diagnosis.isEmpty()) {
             diagnosis.add(
                 AiDiagnosis(
                     problem = "✅ شبکه شما سالم است",
