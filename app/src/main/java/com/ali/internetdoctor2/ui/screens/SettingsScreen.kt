@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.service.AutoTestManager
+import com.ali.internetdoctor2.service.IpMonitorService
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.ThemeManager
 
@@ -39,6 +41,8 @@ fun SettingsScreen(navController: NavController) {
     var autoTestInterval by remember { mutableStateOf(AutoTestManager.getIntervalMinutes(context)) }
     var currentTheme by remember { mutableStateOf(ThemeManager.loadTheme(context)) }
     var showIntervalDialog by remember { mutableStateOf(false) }
+    // ✅ جدید: سوئیچ مانیتورینگ IP
+    var isIpMonitoringEnabled by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -223,8 +227,58 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
 
-            // بخش هشدار افت کیفیت
+            // ✅ بخش مانیتورینگ IP (جدید)
             AnimatedCard(index = 3) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(
+                                icon = Icons.Default.Public,
+                                backgroundColor = AppColors.Teal,
+                                iconColor = AppColors.Teal,
+                                size = 40.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "🌐 مانیتورینگ تغییر IP",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "اعلان هنگام تغییر IP عمومی",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isIpMonitoringEnabled,
+                                onCheckedChange = { enabled ->
+                                    isIpMonitoringEnabled = enabled
+                                    if (enabled) {
+                                        IpMonitorService.start(context)
+                                    } else {
+                                        IpMonitorService.stop(context)
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = AppColors.Teal,
+                                    checkedTrackColor = AppColors.Teal.copy(alpha = 0.3f)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // بخش هشدار افت کیفیت
+            AnimatedCard(index = 4) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
@@ -265,7 +319,7 @@ fun SettingsScreen(navController: NavController) {
             }
 
             // بخش درباره
-            AnimatedCard(index = 4) {
+            AnimatedCard(index = 5) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
