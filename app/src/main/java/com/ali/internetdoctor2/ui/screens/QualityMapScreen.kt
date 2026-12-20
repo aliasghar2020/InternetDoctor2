@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Bundle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,12 +22,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.LocationTestRepository
 import com.ali.internetdoctor2.data.LocationTestResult
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,9 +44,22 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
     val scope = rememberCoroutineScope()
 
     var hasLocationPermission by remember { mutableStateOf(false) }
+    var saveMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         hasLocationPermission = checkLocationPermission(context)
+        // ✅ ✅ ✅ اگر دسترسی نیست، درخواست بده
+        if (!hasLocationPermission) {
+            try {
+                ActivityCompat.requestPermissions(
+                    context as android.app.Activity,
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    200
+                )
+            } catch (e: Exception) { }
+            delay(2000)
+            hasLocationPermission = checkLocationPermission(context)
+        }
     }
 
     Scaffold(
@@ -62,9 +79,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 actions = {
                     if (locationTests.isNotEmpty()) {
-                        IconButton(onClick = {
-                            scope.launch { locationTestRepo.clearTests() }
-                        }) {
+                        IconButton(onClick = { scope.launch { locationTestRepo.clearTests() } }) {
                             Icon(Icons.Default.Delete, "پاک کردن", tint = AppColors.Error)
                         }
                     }
@@ -89,46 +104,82 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("⚠️ دسترسی Location لازم است", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                            Text("⚠️ دسترسی Location لازم است", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFF856404))
                             Spacer(Modifier.height(8.dp))
-                            Text("برای ثبت موقعیت تست‌ها، دسترسی Location را فعال کنید.", style = MaterialTheme.typography.bodyMedium)
+                            Text("برای ثبت موقعیت GPS، دسترسی Location را فعال کنید.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF856404))
                         }
                     }
                 }
             }
 
-            // ✅ ✅ ✅ دکمه ثبت دستی تست
+            // ✅ ✅ ✅ دکمه ثبت با گرفتن location واقعی
             AnimatedCard(index = 2) {
                 Button(
                     onClick = {
                         scope.launch {
                             try {
-                                val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                                val loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
-                                    ?: try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
-                                
                                 val lastResult = viewModel.diagnosisResult.value
-                                if (lastResult?.quality != null) {
-                                    val q = lastResult.quality!!
-                                    locationTestRepo.addTest(
-                                        LocationTestResult(
-                                            id = System.currentTimeMillis(),
-                                            latitude = loc?.latitude ?: 0.0,
-                                            longitude = loc?.longitude ?: 0.0,
-                                            pingMs = q.pingMs,
-                                            downloadSpeed = q.downloadSpeedMbps,
-                                            uploadSpeed = q.uploadSpeedMbps,
-                                            signalDbm = q.signalStrengthDbm,
-                                            isHealthy = lastResult.isHealthy,
-                                            timestamp = lastResult.timestamp,
-                                            locationName = if (loc != null) "موقعیت GPS" else "بدون موقعیت"
-                                        )
-                                    )
+                                if (lastResult?.quality == null) {
+                                    saveMessage = "❌ ابتدا یک تست سرعت انجام دهید"
+                                    return@launch
                                 }
-                            } catch (e: Exception) { }
+                                val q = lastResult.quality!!
+
+                                // ✅ گرفتن location با چند روش
+                                var loc: Location? = null
+                                val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+                                // روش ۱: getLastKnownLocation
+                                if (hasLocationPermission) {
+                                    loc = try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
+                                        ?: try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
+                                        ?: try { lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) } catch (e: Exception) { null }
+                                }
+
+                                // روش ۲: اگر null بود، requestLocationUpdate بگیر
+                                if (loc == null && hasLocationPermission) {
+                                    val providers = lm.getProviders(true)
+                                    for (provider in providers) {
+                                        try {
+                                            lm.requestSingleUpdate(provider, object : LocationListener {
+                                                override fun onLocationChanged(location: Location) { }
+                                                override fun onStatusChanged(p: String?, s: Int, b: Bundle?) { }
+                                                override fun onProviderEnabled(p: String) { }
+                                                override fun onProviderDisabled(p: String) { }
+                                            }, null)
+                                        } catch (e: Exception) { }
+                                    }
+                                    // ۲ ثانیه صبر کن
+                                    delay(2000)
+                                    loc = try { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } catch (e: Exception) { null }
+                                        ?: try { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) } catch (e: Exception) { null }
+                                }
+
+                                val lat = loc?.latitude ?: 0.0
+                                val lng = loc?.longitude ?: 0.0
+                                val locName = if (loc != null) "📍 موقعیت GPS" else "📍 بدون موقعیت"
+
+                                locationTestRepo.addTest(
+                                    LocationTestResult(
+                                        id = System.currentTimeMillis(),
+                                        latitude = lat,
+                                        longitude = lng,
+                                        pingMs = q.pingMs,
+                                        downloadSpeed = q.downloadSpeedMbps,
+                                        uploadSpeed = q.uploadSpeedMbps,
+                                        signalDbm = q.signalStrengthDbm,
+                                        isHealthy = lastResult.isHealthy,
+                                        timestamp = lastResult.timestamp,
+                                        locationName = locName
+                                    )
+                                )
+                                saveMessage = if (loc != null) "✅ تست با موقعیت GPS ثبت شد" else "⚠️ تست ثبت شد ولی GPS در دسترس نبود"
+                            } catch (e: Exception) {
+                                saveMessage = "❌ خطا: ${e.message}"
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -141,8 +192,23 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            if (locationTests.isNotEmpty()) {
+            if (saveMessage.isNotEmpty()) {
                 AnimatedCard(index = 3) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (saveMessage.startsWith("✅")) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.errorContainer
+                        )
+                    ) {
+                        Text(saveMessage, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            if (locationTests.isNotEmpty()) {
+                AnimatedCard(index = 4) {
                     GradientCard(gradient = AppGradients.BlueGradient, modifier = Modifier.fillMaxWidth()) {
                         Text("📊 آمار تست‌ها", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
@@ -156,7 +222,7 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             if (locationTests.isEmpty()) {
-                AnimatedCard(index = 4) {
+                AnimatedCard(index = 5) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
@@ -170,13 +236,13 @@ fun QualityMapScreen(viewModel: MainViewModel, navController: NavController) {
                             Spacer(Modifier.height(16.dp))
                             Text("هنوز تستی ثبت نشده است", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
-                            Text("ابتدا یک تست سرعت انجام دهید، سپس روی «ثبت آخرین تست» بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("ابتدا تست سرعت انجام دهید، سپس «ثبت آخرین تست» را بزنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             } else {
                 locationTests.reversed().forEachIndexed { index, test ->
-                    AnimatedCard(index = index + 5) {
+                    AnimatedCard(index = index + 6) {
                         LocationTestCard(test = test)
                     }
                 }
@@ -210,10 +276,9 @@ fun LocationTestCard(test: LocationTestResult) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(test.locationName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "${String.format("%.4f", test.latitude)}, ${String.format("%.4f", test.longitude)}",
-                    color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp
-                )
+                if (test.latitude != 0.0) {
+                    Text("${String.format("%.4f", test.latitude)}, ${String.format("%.4f", test.longitude)}", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                }
                 Text(dateFormat.format(Date(test.timestamp)), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -225,5 +290,6 @@ fun LocationTestCard(test: LocationTestResult) {
 }
 
 private fun checkLocationPermission(context: Context): Boolean {
-    return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+           ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }
