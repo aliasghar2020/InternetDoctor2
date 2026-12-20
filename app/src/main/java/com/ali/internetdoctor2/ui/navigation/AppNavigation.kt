@@ -105,7 +105,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
 
-        // حالت گیمر
+        // ✅ حالت گیمر (بازطراحی شده)
         composable(
             "gamer",
             enterTransition = { slideInHorizontally { it } },
@@ -177,7 +177,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             ProFeaturesScreen(navController = navController)
         }
 
-        // ✅ IP من
+        // IP من
         composable(
             "ip_info",
             enterTransition = { slideInHorizontally { it } },
@@ -186,7 +186,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             IpInfoScreen(navController = navController)
         }
 
-        // ✅ تغییر DNS (جدید)
+        // تغییر DNS
         composable(
             "dns_changer",
             enterTransition = { slideInHorizontally { it } },
@@ -195,7 +195,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             DnsChangerScreen(navController = navController)
         }
 
-        // ✅ اسکن کانال WiFi (جدید)
+        // اسکن کانال WiFi
         composable(
             "wifi_scanner",
             enterTransition = { slideInHorizontally { it } },
@@ -204,7 +204,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             WifiScannerScreen(navController = navController)
         }
 
-        // ✅ راهنمای مودم (جدید)
+        // راهنمای مودم
         composable(
             "modem_guide",
             enterTransition = { slideInHorizontally { it } },
@@ -213,7 +213,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             ModemGuideScreen(navController = navController)
         }
 
-        // ✅ شماره تماس ISP (جدید)
+        // شماره تماس ISP
         composable(
             "isp_contacts",
             enterTransition = { slideInHorizontally { it } },
@@ -222,7 +222,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             IspContactsScreen(navController = navController)
         }
 
-        // ✅ مقایسه قبل و بعد (جدید)
+        // مقایسه قبل و بعد
         composable(
             "before_after",
             enterTransition = { slideInHorizontally { it } },
