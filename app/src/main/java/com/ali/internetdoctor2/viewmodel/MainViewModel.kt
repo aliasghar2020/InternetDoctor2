@@ -16,6 +16,8 @@ import com.ali.internetdoctor2.network.ConnectedDevice
 import com.ali.internetdoctor2.network.DNSLeakResult
 import com.ali.internetdoctor2.network.GamerNetworkInfo
 import com.ali.internetdoctor2.network.GamerTestResult
+import com.ali.internetdoctor2.network.IpInfo
+import com.ali.internetdoctor2.network.IpInfoManager
 import com.ali.internetdoctor2.network.ISPInfo
 import com.ali.internetdoctor2.network.MobileNetworkInfo
 import com.ali.internetdoctor2.network.ModemConfig
@@ -61,7 +63,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _natType = MutableStateFlow<NATType?>(null)
     val natType: StateFlow<NATType?> = _natType
 
-    // ✅ جدید: StateFlow برای وضعیت loading تست‌های پیشرفته
     private val _isAdvancedLoading = MutableStateFlow(false)
     val isAdvancedLoading: StateFlow<Boolean> = _isAdvancedLoading
 
@@ -113,6 +114,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _mobileNetworkInfo = MutableStateFlow<MobileNetworkInfo?>(null)
     val mobileNetworkInfo: StateFlow<MobileNetworkInfo?> = _mobileNetworkInfo
 
+    // ✅ ✅ ✅ جدید: IP Info
+    private val _ipInfo = MutableStateFlow<IpInfo?>(null)
+    val ipInfo: StateFlow<IpInfo?> = _ipInfo
+
     private val analyzer = ProblemAnalyzer(application)
     private val networkInfoProvider = NetworkInfoProvider(application)
     private val historyRepository = HistoryRepository(application)
@@ -120,6 +125,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val gamerNetworkInfo = GamerNetworkInfo()
     private val modemController = ModemController()
     private val modemDataStore = ModemDataStore(application)
+    private val ipInfoManager = IpInfoManager(application)
     private val app = application
 
     init {
@@ -134,6 +140,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _autoTestInterval.value = AutoTestManager.getIntervalMinutes(application)
         _themeMode.value = ThemeManager.loadTheme(application)
         _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
+        // ✅ بارگذاری IP از cache
+        _ipInfo.value = ipInfoManager.getCachedIpInfo()
     }
 
     private fun loadHistory() {
@@ -196,7 +204,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ✅ تابع suspend شده با loading state
     suspend fun runAdvancedTests() {
         _isAdvancedLoading.value = true
         try {
@@ -205,7 +212,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _hasIPv6.value = advancedNetworkInfo.testIPv6()
             _natType.value = advancedNetworkInfo.detectNATType()
         } catch (e: Exception) {
-            // خطا را نادیده بگیر
         } finally {
             _isAdvancedLoading.value = false
         }
@@ -421,5 +427,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getMobileNetworkInfo(): MobileNetworkInfo? {
         return networkInfoProvider.getMobileNetworkInfo()
+    }
+
+    // ✅ ✅ ✅ توابع جدید برای IP
+    suspend fun refreshIpInfo() {
+        _ipInfo.value = ipInfoManager.getIpInfo()
+    }
+
+    fun getCachedIpInfo(): IpInfo? {
+        return ipInfoManager.getCachedIpInfo()
     }
 }
