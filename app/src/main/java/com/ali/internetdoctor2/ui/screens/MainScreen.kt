@@ -12,11 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MobileOff
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -242,7 +244,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== دسترسی سریع ==========
+            // ========== دسترسی سریع - ردیف ۱ ==========
             AnimatedCard(index = 4) {
                 Text("⚡ دسترسی سریع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
@@ -266,6 +268,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ========== دسترسی سریع - ردیف ۲ ==========
             AnimatedCard(index = 5) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -287,6 +290,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ========== دسترسی سریع - ردیف ۳ ==========
             AnimatedCard(index = 6) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -308,6 +312,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ========== دسترسی سریع - ردیف ۴ ==========
             AnimatedCard(index = 7) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -329,6 +334,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ========== دسترسی سریع - ردیف ۵ ==========
             AnimatedCard(index = 8) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(
@@ -350,8 +356,85 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ========== پنل مودم ==========
+            // ========== ✅ قابلیت‌های جدید - ردیف ۶ ==========
             AnimatedCard(index = 9) {
+                Text("🆕 قابلیت‌های جدید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuickActionCard(
+                        icon = Icons.Default.Dns,
+                        title = "تغییر DNS",
+                        subtitle = "سرعت و امنیت",
+                        gradient = AppGradients.TealGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("dns_changer") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.Wifi,
+                        title = "اسکن کانال",
+                        subtitle = "بهترین کانال WiFi",
+                        gradient = AppGradients.PurpleGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("wifi_scanner") }
+                    )
+                }
+            }
+
+            // ========== قابلیت‌های جدید - ردیف ۷ ==========
+            AnimatedCard(index = 10) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuickActionCard(
+                        icon = Icons.Default.HelpOutline,
+                        title = "راهنمای مودم",
+                        subtitle = "گام‌به‌گام",
+                        gradient = AppGradients.BlueGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("modem_guide") }
+                    )
+                    QuickActionCard(
+                        icon = Icons.Default.Phone,
+                        title = "تماس ISP",
+                        subtitle = "شماره پشتیبانی",
+                        gradient = AppGradients.SuccessGradient,
+                        modifier = Modifier.weight(1f),
+                        onClick = { navController.navigate("isp_contacts") }
+                    )
+                }
+            }
+
+            // ========== مقایسه قبل و بعد ==========
+            AnimatedCard(index = 11) {
+                Surface(
+                    onClick = { navController.navigate("before_after") },
+                    modifier = Modifier.fillMaxWidth().shadow(8.dp, AppShapes.CardShape),
+                    shape = AppShapes.CardShape,
+                    color = Color.Transparent
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(AppGradients.WarningGradient)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.CompareArrows, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("مقایسه قبل و بعد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("تأثیر تغییرات را ببینید", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Color.White)
+                    }
+                }
+            }
+
+            // ========== پنل مودم ==========
+            AnimatedCard(index = 12) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("modem_list") },
@@ -382,7 +465,7 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ========== راهنما ==========
-            AnimatedCard(index = 10) {
+            AnimatedCard(index = 13) {
                 OutlinedCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { navController.navigate("guide") },
