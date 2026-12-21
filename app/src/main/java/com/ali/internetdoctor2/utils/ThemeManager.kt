@@ -2,7 +2,6 @@ package com.ali.internetdoctor2.utils
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.appcompat.app.AppCompatDelegate
 
 object ThemeManager {
 
@@ -28,15 +27,6 @@ object ThemeManager {
 
     fun setTheme(context: Context, mode: ThemeMode) {
         getPrefs(context).edit().putString(KEY_THEME, mode.name).apply()
-        applyTheme(mode)
-    }
-
-    fun applyTheme(mode: ThemeMode) {
-        when (mode) {
-            ThemeMode.LIGHT -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-            ThemeMode.DARK -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-            ThemeMode.SYSTEM -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
-        }
     }
 
     fun getLanguage(context: Context): String {
