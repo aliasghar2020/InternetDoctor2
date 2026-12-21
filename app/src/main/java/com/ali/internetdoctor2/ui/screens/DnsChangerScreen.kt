@@ -1,20 +1,22 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,11 +31,13 @@ import kotlinx.coroutines.launch
 fun DnsChangerScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
     val currentDns = remember { DnsManager.getCurrentDns(context) }
-    // ✅ ✅ ✅ استفاده از DnsServer به جای DnsManager.DnsServer
     var selectedDns by remember { mutableStateOf<DnsServer?>(null) }
     var message by remember { mutableStateOf("") }
-    var isApplying by remember { mutableStateOf(false) }
+    var messageType by remember { mutableStateOf(MessageType.INFO) }
+    var showAdbDialog by remember { mutableStateOf(false) }
+    var adbCommand by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -54,19 +58,89 @@ fun DnsChangerScreen(navController: NavController) {
         }
     ) { paddingValues ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             AnimatedCard(index = 0) {
-                GradientCard(gradient = AppGradients.TealGradient, modifier = Modifier.fillMaxWidth()) {
+                GradientCard(gradient = AppGradients.TealGradient, modifier = Modifier.fillMaxWidth(), elevation = 12.dp) {
                     Text("🌐 تغییر DNS گوشی", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("DNS سریع‌تر = اینترنت سریع‌تر + امنیت بیشتر", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                 }
             }
 
-            // DNS فعلی
+            // ✅ ✅ ✅ توضیح مهم درباره دسترسی سیستم
             AnimatedCard(index = 1) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CD))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Info, null, tint = Color(0xFF856404), modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("⚠️ نکته مهم", fontWeight = FontWeight.Bold, color = Color(0xFF856404))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "تغییر Private DNS به صورت خودکار نیاز به دسترسی سیستم دارد. " +
+                            "شما می‌توانید:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF856404)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "1️⃣ از تنظیمات گوشی تغییر دهید (آسان‌ترین)\n" +
+                            "2️⃣ یا با ADB دستور بدهید (پیشرفته)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF856404)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    try {
+                                        val intent = Intent(Settings.ACTION_SECURITY_SETTINGS)
+                                        context.startActivity(intent)
+                                    } catch (e: Exception) {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_SETTINGS)
+                                            context.startActivity(intent)
+                                        } catch (e2: Exception) {
+                                            message = "❌ خطا در باز کردن تنظیمات"
+                                            messageType = MessageType.ERROR
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = AppShapes.ButtonShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = AppColors.Primary)
+                            ) {
+                                Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("تنظیمات", color = Color.White, fontSize = 13.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { showAdbDialog = true },
+                                modifier = Modifier.weight(1f),
+                                shape = AppShapes.ButtonShape
+                            ) {
+                                Icon(Icons.Default.Terminal, null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("ADB", fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // DNS فعلی
+            AnimatedCard(index = 2) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = AppShapes.CardShape,
@@ -90,23 +164,20 @@ fun DnsChangerScreen(navController: NavController) {
             Text("🔒 انتخاب DNS جدید", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
             DnsManager.dnsServers.forEachIndexed { index, dns ->
-                AnimatedCard(index = index + 2) {
+                AnimatedCard(index = index + 3) {
                     Surface(
                         onClick = {
                             selectedDns = dns
-                            isApplying = true
-                            message = "⏳ در حال اعمال..."
-                            scope.launch {
-                                if (dns.name == "پیش‌فرض ISP") {
-                                    val success = DnsManager.disablePrivateDns(context)
-                                    isApplying = false
-                                    message = if (success) "✅ DNS به حالت پیش‌فرض برگشت" else "❌ خطا در تغییر DNS"
-                                } else {
-                                    val hostname = DnsManager.dnsToHostname(dns)
-                                    val success = DnsManager.setPrivateDns(context, hostname)
-                                    isApplying = false
-                                    message = if (success) "✅ DNS به ${dns.name} تغییر کرد" else "❌ خطا (نیاز به دسترسی سیستم)"
-                                }
+                            // ✅ ✅ ✅ باز کردن تنظیمات به جای تلاش برای تغییر خودکار
+                            try {
+                                val intent = Intent(Settings.ACTION_SECURITY_SETTINGS)
+                                context.startActivity(intent)
+                                message = "📱 در تنظیمات، Private DNS را روی ${dns.name} بگذارید:\n" +
+                                    DnsManager.dnsToHostname(dns).ifEmpty { dns.primary }
+                                messageType = MessageType.INFO
+                            } catch (e: Exception) {
+                                message = "❌ خطا در باز کردن تنظیمات"
+                                messageType = MessageType.ERROR
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -145,7 +216,12 @@ fun DnsChangerScreen(navController: NavController) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (message.startsWith("✅")) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                            containerColor = when (messageType) {
+                                MessageType.SUCCESS -> MaterialTheme.colorScheme.primaryContainer
+                                MessageType.ERROR -> MaterialTheme.colorScheme.errorContainer
+                                MessageType.INFO -> MaterialTheme.colorScheme.surfaceVariant
+                                MessageType.WARNING -> Color(0xFFFFF3CD)
+                            }
                         )
                     ) {
                         Text(message, modifier = Modifier.padding(12.dp))
@@ -155,5 +231,62 @@ fun DnsChangerScreen(navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    // ✅ ✅ ✅ دیالوگ راهنمای ADB
+    if (showAdbDialog && selectedDns != null) {
+        val hostname = DnsManager.dnsToHostname(selectedDns!!)
+        adbCommand = "adb shell settings put global private_dns_mode hostname\n" +
+            "adb shell settings put global private_dns_specifier $hostname"
+        
+        AlertDialog(
+            onDismissRequest = { showAdbDialog = false },
+            icon = { Icon(Icons.Default.Terminal, null, tint = AppColors.Primary, modifier = Modifier.size(40.dp)) },
+            title = { Text("دستور ADB برای ${selectedDns!!.name}", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("این دستور را در کامپیوتر با ADB اجرا کنید:", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E))
+                    ) {
+                        Text(
+                            adbCommand,
+                            color = Color(0xFF00FF00),
+                            fontSize = 12.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "💡 برای کپی کردن دستور، دکمه زیر را بزنید",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(adbCommand))
+                        message = "✅ دستور کپی شد! در کامپیوتر با ADB اجرا کنید"
+                        messageType = MessageType.SUCCESS
+                        showAdbDialog = false
+                    },
+                    shape = AppShapes.ButtonShape
+                ) {
+                    Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("کپی دستور", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdbDialog = false }) {
+                    Text("بستن")
+                }
+            }
+        )
     }
 }
