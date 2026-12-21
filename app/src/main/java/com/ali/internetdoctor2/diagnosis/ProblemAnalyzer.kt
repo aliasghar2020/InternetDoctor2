@@ -24,6 +24,7 @@ class ProblemAnalyzer(private val context: Context) {
     suspend fun analyzeNetwork(server: TestServer = TestServer.GOOGLE_DNS): DiagnosisResult =
         withContext(Dispatchers.IO) {
             try {
+                // ✅ پیش‌تست: بررسی اتصال به اینترنت
                 val connectivity = checkConnectivity()
                 if (!connectivity.isConnected) {
                     return@withContext DiagnosisResult(
@@ -336,14 +337,19 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
 
+    // ✅ ✅ ✅ تابع evaluateQuality اصلاح شده - امتیازدهی منطقی‌تر
     private fun evaluateQuality(
         quality: LineQuality,
         server: TestServer,
         connectivity: ConnectivityCheck
     ): DiagnosisResult {
+        // ✅ ✅ ✅ شرط isHealthy اصلاح شد - packetLoss تا 25% قابل قبول
         val isHealthy = quality.pingMs <= 200 &&
-                quality.packetLossPercent <= 10.0 &&
+                quality.packetLossPercent <= 25.0 &&
                 quality.downloadSpeedMbps >= 1.0
+
+        // ✅ ✅ ✅ تشخیص اینکه اصلاً اینترنت وصل است یا نه
+        val hasInternet = quality.downloadSpeedMbps > 0 || quality.pingMs < 999
 
         val connectionType = networkInfoProvider.getConnectionType()
         val connectionIcon = networkInfoProvider.getConnectionIcon()
@@ -375,14 +381,18 @@ class ProblemAnalyzer(private val context: Context) {
             append("\n")
             if (!isHealthy) {
                 when {
+                    !hasInternet ->
+                        append("❌ اتصال اینترنت قطع است")
                     quality.downloadSpeedMbps < 1.0 && connectivity.isVpnActive ->
                         append("❌ سرعت صفر + VPN روشن → VPN را خاموش کنید و دوباره تست کنید")
                     quality.downloadSpeedMbps < 1.0 ->
                         append("⚠️ سرعت پایین - نیاز به بهینه‌سازی")
                     quality.pingMs > 200 ->
                         append("⚠️ پینگ بالا - احتمال VPN یا نویز شبکه")
-                    quality.packetLossPercent > 10.0 ->
-                        append("⚠️ افت بسته - احتمال قطعی یا تداخل")
+                    quality.packetLossPercent > 25.0 ->
+                        append("⚠️ افت بسته زیاد - احتمال قطعی یا تداخل")
+                    else ->
+                        append("⚠️ نیاز به بررسی")
                 }
             } else {
                 append("✅ خط شما در وضعیت مناسبی قرار دارد")
