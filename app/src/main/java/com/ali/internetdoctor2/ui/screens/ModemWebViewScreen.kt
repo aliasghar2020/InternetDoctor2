@@ -1,215 +1,141 @@
 package com.ali.internetdoctor2.ui.screens
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import android.webkit.CookieManager
-import android.webkit.HttpAuthHandler
-import android.webkit.WebResourceError
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.ui.theme.AppColors
+import com.ali.internetdoctor2.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModemWebViewScreen(
-    gatewayUrl: String,
-    navController: NavController
-) {
-    val context = LocalContext.current
+fun ModemWebViewScreen(gatewayUrl: String, navController: NavController) {
     var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var currentUrl by remember { mutableStateOf(gatewayUrl) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var reloadTrigger by remember { mutableStateOf(0) }
-
-    // ✅ تبدیل tendawifi.com به IP واقعی
-    val actualUrl = remember(gatewayUrl) {
-        when {
-            gatewayUrl.contains("tendawifi") -> "http://192.168.1.1"
-            gatewayUrl.contains("tplinkwifi") -> "http://192.168.1.1"
-            else -> gatewayUrl
-        }
-    }
-
-    LaunchedEffect(reloadTrigger) {
-        isLoading = true
-        errorMessage = null
-        webView?.loadUrl(actualUrl)
-    }
-
-    val timeoutHandler = remember { Handler(Looper.getMainLooper()) }
-    val timeoutRunnable = remember {
-        Runnable {
-            if (isLoading) {
-                isLoading = false
-                errorMessage = "⚠️ مودم در ۱۵ ثانیه پاسخ نداد.\n\n" +
-                    "دلایل احتمالی:\n" +
-                    "• به وای‌فای مودم متصل نیستید\n" +
-                    "• VPN روشن است\n" +
-                    "• IP مودم اشتباه است\n\n" +
-                    "💡 راه‌حل: VPN را خاموش کنید و به وای‌فای مودم وصل شوید."
-            }
-        }
-    }
-
-    LaunchedEffect(reloadTrigger) {
-        timeoutHandler.removeCallbacks(timeoutRunnable)
-        timeoutHandler.postDelayed(timeoutRunnable, 15000)
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            timeoutHandler.removeCallbacks(timeoutRunnable)
-            webView?.destroy()
-        }
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("پنل مودم", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text("پنل مودم", fontWeight = FontWeight.Bold)
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Default.ArrowBack, "بازگشت")
                     }
                 },
                 actions = {
+                    IconButton(onClick = { webView?.reload() }) {
+                        Icon(Icons.Default.Refresh, "بارگذاری مجدد")
+                    }
                     IconButton(onClick = {
-                        webView?.let { wv ->
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "پنل مودم: ${wv.url}")
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری"))
-                        }
-                    }) { Icon(Icons.Default.Share, "اشتراک‌گذاری") }
-                    IconButton(onClick = { reloadTrigger++ }) { Icon(Icons.Default.Refresh, "بارگذاری مجدد") }
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        intent.data = android.net.Uri.parse(currentUrl)
+                        androidx.core.content.ContextCompat.startActivity(
+                            webView?.context ?: return@IconButton,
+                            intent,
+                            null
+                        )
+                    }) {
+                        Icon(Icons.Default.Share, "باز کردن در مرورگر")
+                    }
                 }
             )
         }
     ) { paddingValues ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .background(MaterialTheme.colorScheme.background)
         ) {
-            // ✅ کارت هشدار VPN
-            if (errorMessage == null) {
-                VpnWarningCard(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    customMessage = "برای دسترسی به مودم، VPN باید خاموش باشد."
+            // نوار پیشرفت
+            if (isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppColors.Primary
                 )
             }
 
+            // ✅ ✅ ✅ WebView با تنظیمات کامل
             AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(android.graphics.Color.parseColor("#F5F5F5"))
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            loadWithOverviewMode = true
-                            useWideViewPort = true
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            cacheMode = WebSettings.LOAD_DEFAULT
-                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        }
-                        CookieManager.getInstance().setAcceptCookie(true)
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
+                factory = { context ->
+                    WebView(context).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        
+                        // ✅ تنظیمات ضروری
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.setSupportZoom(true)
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                        settings.allowFileAccess = true
+                        settings.allowContentAccess = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        
+                        // ✅ User Agent موبایل
+                        settings.userAgentString = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                        
+                        // ✅ WebViewClient
                         webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                isLoading = true
+                                currentUrl = url ?: gatewayUrl
+                            }
+                            
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 isLoading = false
-                                errorMessage = null
+                                currentUrl = url ?: gatewayUrl
                             }
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    isLoading = false
-                                    errorMessage = "❌ خطا در اتصال به مودم:\n${error?.description}\n\n" +
-                                        "بررسی کنید:\n" +
-                                        "• به وای‌فای مودم متصل هستید؟\n" +
-                                        "• IP مودم درست است؟\n" +
-                                        "• VPN خاموش است؟"
-                                }
-                            }
-                            override fun onReceivedHttpAuthRequest(
-                                view: WebView?,
-                                handler: HttpAuthHandler?,
-                                host: String?,
-                                realm: String?
-                            ) {
-                                handler?.proceed("admin", "admin")
+                            
+                            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                                return false
                             }
                         }
-                        webView = this
+                        
+                        // ✅ WebChromeClient برای پیشرفت
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                if (newProgress == 100) {
+                                    isLoading = false
+                                }
+                            }
+                        }
+                        
+                        // ✅ بارگذاری URL
+                        loadUrl(gatewayUrl)
                     }
+                },
+                update = { web ->
+                    webView = web
                 },
                 modifier = Modifier.fillMaxSize()
             )
-
-            if (isLoading && errorMessage == null) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(top = 80.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator(color = AppColors.Primary)
-                    Spacer(Modifier.height(16.dp))
-                    Text("در حال بارگذاری پنل مودم...", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "اگر بیش از ۱۵ ثانیه طول کشید، VPN را خاموش کنید",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            errorMessage?.let { error ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).align(Alignment.Center),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = { reloadTrigger++ }) {
-                            Icon(Icons.Default.Refresh, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("تلاش مجدد")
-                        }
-                    }
-                }
-            }
         }
     }
 }
