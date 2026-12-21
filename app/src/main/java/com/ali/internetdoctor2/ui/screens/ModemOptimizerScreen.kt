@@ -8,8 +8,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Language
@@ -27,10 +27,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.data.ModemConfig
 import com.ali.internetdoctor2.ui.theme.*
-import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
+
+// ✅ ✅ ✅ enum بیرون از Composable تعریف شده
+enum class MessageType {
+    SUCCESS, ERROR, INFO, WARNING
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,9 +49,7 @@ fun ModemOptimizerScreen(navController: NavController) {
     var isConnected by remember { mutableStateOf(false) }
     var isOptimizing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var messageType by remember { mutableStateOf<MessageType>(MessageType.INFO) }
-
-    enum class MessageType { SUCCESS, ERROR, INFO, WARNING }
+    var messageType by remember { mutableStateOf(MessageType.INFO) }
 
     val brands = listOf("TP-Link", "D-Link", "Zyxel", "Tenda", "Huawei", "سایر (عمومی)")
 
@@ -115,7 +116,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                         }
                         Spacer(Modifier.height(12.dp))
                         
-                        // IP مودم
                         OutlinedTextField(
                             value = modemIp,
                             onValueChange = { modemIp = it },
@@ -125,7 +125,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                         )
                         Spacer(Modifier.height(12.dp))
                         
-                        // لیست برندها
                         brands.forEach { brand ->
                             Row(
                                 modifier = Modifier
@@ -183,7 +182,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                             Button(
                                 onClick = {
                                     scope.launch {
-                                        // ذخیره تنظیمات
                                         isConnected = true
                                         message = "✅ تنظیمات ذخیره شد"
                                         messageType = MessageType.SUCCESS
@@ -226,13 +224,11 @@ fun ModemOptimizerScreen(navController: NavController) {
                         }
                         isConnecting = true
                         scope.launch {
-                            // ✅ ✅ ✅ تست واقعی اتصال به مودم
                             try {
                                 val url = "http://$modemIp"
                                 val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                                 conn.connectTimeout = 5000
                                 conn.readTimeout = 5000
-                                conn.setRequestProperty("Authorization", "Basic " + android.util.Base64.encodeToString("$username:$password".toByteArray(), android.util.Base64.NO_WRAP))
                                 
                                 val responseCode = conn.responseCode
                                 conn.disconnect()
@@ -243,7 +239,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                     messageType = MessageType.SUCCESS
                                 } else {
                                     isConnected = false
-                                    message = "❌ اتصال ناموفق - کد پاسخ: $responseCode\n\n💡 راه‌حل:\n• IP مودم را چک کنید (معمولاً 192.168.1.1)\n• به WiFi مودم وصل شوید\n• VPN را خاموش کنید"
+                                    message = "❌ اتصال ناموفق - کد پاسخ: $responseCode\n\n💡 راه‌حل:\n• IP مودم را چک کنید\n• به WiFi مودم وصل شوید\n• VPN را خاموش کنید"
                                     messageType = MessageType.ERROR
                                 }
                             } catch (e: Exception) {
@@ -282,7 +278,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ دکمه بهینه‌سازی سرعت (واقعی کار می‌کند)
+            // دکمه بهینه‌سازی سرعت
             AnimatedCard(index = 4) {
                 Button(
                     onClick = {
@@ -294,7 +290,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                         isOptimizing = true
                         scope.launch {
                             try {
-                                // ✅ ✅ ✅ بهینه‌سازی واقعی با باز کردن پنل مودم
                                 val modemUrl = "http://$modemIp"
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(modemUrl))
                                 
@@ -307,7 +302,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                                     "🔧 پیشنهاد: کانال ${if (selectedBrand == "TP-Link") "6" else "11"} برای ${selectedBrand ?: "مودم شما"}"
                                 messageType = MessageType.SUCCESS
                                 
-                                // باز کردن پنل مودم
                                 context.startActivity(intent)
                             } catch (e: Exception) {
                                 message = "❌ خطا: ${e.message}\n\n💡 لطفاً به صورت دستی به $modemIp در مرورگر بروید"
@@ -343,7 +337,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                             messageType = MessageType.WARNING
                             return@Button
                         }
-                        // باز کردن صفحه کنترل دستگاه‌ها
                         navController.navigate("device_control")
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -357,7 +350,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ دکمه باز کردن پنل مودم (راه‌حل جایگزین)
+            // دکمه باز کردن پنل مودم
             AnimatedCard(index = 6) {
                 OutlinedButton(
                     onClick = {
