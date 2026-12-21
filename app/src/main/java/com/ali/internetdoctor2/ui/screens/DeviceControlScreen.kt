@@ -436,6 +436,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
         }
     }
 
+    // ✅ ✅ ✅ دیالوگ وارد کردن MAC با دکمه کپی خودکار
     if (showMacInputDialog) {
         AlertDialog(
             onDismissRequest = { showMacInputDialog = false },
@@ -460,6 +461,43 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+                    
+                    // ✅ ✅ ✅ دکمه کپی خودکار MAC گوشی
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                // روش ۱: WiFiManager
+                                val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                                @Suppress("DEPRECATION")
+                                val mac = wifiManager.connectionInfo.macAddress
+                                if (mac != null && mac != "02:00:00:00:00:00") {
+                                    manualMac = mac.uppercase()
+                                } else {
+                                    // روش ۲: فایل سیستم
+                                    val file = java.io.File("/sys/class/net/wlan0/address")
+                                    if (file.exists()) {
+                                        val fileMac = file.readText().trim()
+                                        if (fileMac.isNotEmpty() && fileMac != "02:00:00:00:00:00") {
+                                            manualMac = fileMac.uppercase()
+                                        } else {
+                                            manualMac = "❌ شناسایی نشد - لطفاً دستی وارد کنید"
+                                        }
+                                    } else {
+                                        manualMac = "❌ شناسایی نشد - لطفاً دستی وارد کنید"
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                manualMac = "❌ خطا: ${e.message}"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.ButtonShape
+                    ) {
+                        Icon(Icons.Default.ContentCopy, null, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("کپی خودکار MAC گوشی", color = AppColors.Primary, fontSize = 13.sp)
+                    }
                 }
             },
             confirmButton = {
