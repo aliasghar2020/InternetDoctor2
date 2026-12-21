@@ -368,4 +368,227 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                                 null,
                                 tint = when {
                                     msg.startsWith("✅") -> AppColors.Success
-                                   
+                                    msg.startsWith("❌") -> AppColors.Error
+                                    else -> Color(0xFF856404)
+                                }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(msg, style = MaterialTheme.typography.bodyMedium)
+                                if (msg.contains("MAC") && msg.contains("شناسایی نشد")) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "💡 راه‌حل‌ها:\n" +
+                                        "• دکمه «اسکن شبکه» را بزنید\n" +
+                                        "• یا MAC گوشی را دستی وارد کنید\n" +
+                                        "• VPN را خاموش کنید\n" +
+                                        "• به WiFi مودم وصل شوید",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF856404)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedCard(index = 10) {
+                OutlinedButton(
+                    onClick = { navController.navigate("modem_optimizer") },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.Primary)
+                ) {
+                    Icon(Icons.Default.Settings, null, tint = AppColors.Primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("تغییر اطلاعات مودم", color = AppColors.Primary, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            AnimatedCard(index = 11) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("💡 اگر این قابلیت کار نکرد:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید", style = MaterialTheme.typography.bodySmall)
+                        Text("• به بخش MAC Filtering یا Access Control بروید", style = MaterialTheme.typography.bodySmall)
+                        Text("• گوشی خود را در لیست سفید (Whitelist) قرار دهید", style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { navController.navigate("modem_list") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = AppShapes.ButtonShape
+                        ) {
+                            Icon(Icons.Default.Language, null, tint = AppColors.Primary)
+                            Spacer(Modifier.width(8.dp))
+                            Text("باز کردن پنل مودم", color = AppColors.Primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    if (showMacInputDialog) {
+        AlertDialog(
+            onDismissRequest = { showMacInputDialog = false },
+            icon = { Icon(Icons.Default.Edit, null, tint = AppColors.Warning, modifier = Modifier.size(40.dp)) },
+            title = { Text("وارد کردن MAC گوشی", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("MAC آدرس گوشی خود را وارد کنید:")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "💡 برای پیدا کردن MAC:\n" +
+                        "• Android: تنظیمات → درباره گوشی → وضعیت → MAC WiFi\n" +
+                        "• یا از لیست دستگاه‌های بالا، IP گوشی خود را پیدا کنید",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = manualMac,
+                        onValueChange = { manualMac = it },
+                        label = { Text("MAC Address (مثال: AA:BB:CC:11:22:33)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (manualMac.matches(Regex("^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$"))) {
+                            viewModel.setMyMacAddress(manualMac.uppercase())
+                            showMacInputDialog = false
+                            manualMac = ""
+                        } else {
+                            viewModel.setControlMessage("❌ فرمت MAC اشتباه است. مثال: AA:BB:CC:11:22:33")
+                        }
+                    },
+                    shape = AppShapes.ButtonShape
+                ) {
+                    Text("تأیید")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMacInputDialog = false }) {
+                    Text("انصراف")
+                }
+            }
+        )
+    }
+}
+
+private suspend fun scanLocalNetwork(context: Context, onProgress: (String) -> Unit): List<NetworkDevice> = withContext(Dispatchers.IO) {
+    val devices = mutableListOf<NetworkDevice>()
+    val myIp = getMyWifiIp(context)
+    
+    if (myIp.isEmpty()) {
+        onProgress("❌ IP گوشی پیدا نشد")
+        return@withContext emptyList()
+    }
+    
+    onProgress("📋 خواندن ARP table...")
+    try {
+        val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
+        val arpReader = BufferedReader(InputStreamReader(arpProcess.inputStream))
+        arpReader.readLine()
+        var line: String?
+        while (arpReader.readLine().also { line = it } != null) {
+            val parts = line!!.split("\\s+".toRegex())
+            if (parts.size >= 4) {
+                val ip = parts[0]
+                val mac = parts[3]
+                val flags = parts.getOrNull(2) ?: ""
+                val isComplete = flags.contains("0x2") || flags.contains("0x6")
+                if (ip != myIp && mac != "00:00:00:00:00:00" && isComplete) {
+                    devices.add(NetworkDevice(ip = ip, mac = mac, name = resolveHostName(ip), isAlive = true))
+                }
+            }
+        }
+        arpReader.close()
+        arpProcess.destroy()
+    } catch (e: Exception) {
+    }
+    
+    onProgress("🔍 اسکن IP ها (ping sweep)...")
+    val subnet = myIp.substringBeforeLast(".")
+    val coroutineScope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO)
+    
+    val pingResults = (1..254).map { i ->
+        coroutineScope.async {
+            val ip = "$subnet.$i"
+            if (ip != myIp) {
+                try {
+                    val reachable = InetAddress.getByName(ip).isReachable(800)
+                    if (reachable) {
+                        NetworkDevice(ip = ip, mac = "", name = resolveHostName(ip), isAlive = true)
+                    } else null
+                } catch (e: Exception) {
+                    null
+                }
+            } else null
+        }
+    }.awaitAll().filterNotNull()
+    
+    val existingIps = devices.map { it.ip }.toSet()
+    pingResults.forEach { device ->
+        if (device.ip !in existingIps) {
+            devices.add(device)
+        }
+    }
+    
+    val sorted = devices.sortedBy { ipToNumber(it.ip) }
+    
+    onProgress("✅ ${sorted.size} دستگاه پیدا شد")
+    sorted
+}
+
+private fun ipToNumber(ip: String): Long {
+    return try {
+        val parts = ip.split(".")
+        parts[0].toLong() * 16777216 + parts[1].toLong() * 65536 + parts[2].toLong() * 256 + parts[3].toLong()
+    } catch (e: Exception) {
+        0
+    }
+}
+
+private fun getMyWifiIp(context: Context): String {
+    return try {
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val ipInt = wifiManager.connectionInfo.ipAddress
+        if (ipInt == 0) "" else
+            "${ipInt and 0xFF}.${(ipInt shr 8) and 0xFF}." +
+            "${(ipInt shr 16) and 0xFF}.${(ipInt shr 24) and 0xFF}"
+    } catch (e: Exception) {
+        ""
+    }
+}
+
+private fun resolveHostName(ip: String): String {
+    return try {
+        val name = InetAddress.getByName(ip).hostName
+        if (name != ip) name else ""
+    } catch (e: Exception) {
+        ""
+    }
+}
+
+@Composable
+fun StatusRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    }
+}
