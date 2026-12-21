@@ -12,6 +12,7 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -114,7 +115,7 @@ fun ModemWebViewScreen(gatewayUrl: String, navController: NavController) {
                                 modifier = Modifier.weight(1f),
                                 shape = AppShapes.ButtonShape
                             ) {
-                                Icon(Icons.Default.OpenInBrowser, null, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Language, null, tint = AppColors.Primary, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("مرورگر", color = AppColors.Primary, fontSize = 13.sp)
                             }
@@ -192,8 +193,6 @@ fun ModemWebViewScreen(gatewayUrl: String, navController: NavController) {
                                 host: String?,
                                 realm: String?
                             ) {
-                                // نمایش دیالوگ ورود
-                                // (در نسخه بعدی پیاده‌سازی می‌شود)
                                 handler?.cancel()
                             }
                         }
