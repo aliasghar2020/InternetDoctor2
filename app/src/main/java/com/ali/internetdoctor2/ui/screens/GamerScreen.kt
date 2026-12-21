@@ -3,6 +3,7 @@ package com.ali.internetdoctor2.ui.screens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamerScreen(navController: NavController) {
-    val context = LocalContext.current  // ✅ ✅ ✅ تعریف در بالای Composable
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
     var pingResults by remember { mutableStateOf<List<PingResult>>(emptyList()) }
@@ -69,6 +70,7 @@ fun GamerScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // ✅ ✅ ✅ هدر - با Column درست (متن‌ها زیر هم)
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.PurpleGradient,
@@ -90,13 +92,14 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ استفاده از context تعریف‌شده در بالا
+            // ✅ ✅ ✅ دکمه Game Booster
             AnimatedCard(index = 1) {
                 Surface(
                     onClick = {
                         if (isBoosterActive) {
                             GameBoosterService.stop(context)
                             isBoosterActive = false
+                            isMonitoring = false
                         } else {
                             GameBoosterService.start(context)
                             isBoosterActive = true
@@ -156,11 +159,14 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
+            // ✅ ✅ ✅ نمودار پینگ لحظه‌ای
             if (isMonitoring) {
                 LaunchedEffect(Unit) {
                     while (isMonitoring) {
-                        val ping = GamerServerPinger.pingAllServers().firstOrNull()?.pingMs ?: 0
-                        pingHistory = (pingHistory + ping).takeLast(30)
+                        try {
+                            val ping = GamerServerPinger.pingAllServers().firstOrNull()?.pingMs ?: 0
+                            pingHistory = (pingHistory + ping).takeLast(30)
+                        } catch (e: Exception) { }
                         delay(3000)
                     }
                 }
@@ -197,6 +203,7 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
+            // ✅ ✅ ✅ انتخاب بازی - با اسکرول افقی برای جلوگیری از شکستن PUBG
             AnimatedCard(index = 3) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -208,8 +215,12 @@ fun GamerScreen(navController: NavController) {
                         Spacer(Modifier.height(12.dp))
                         
                         val games = listOf("همه", "Valorant", "CS2", "Fortnite", "PUBG", "Dota 2")
+                        
+                        // ✅ ✅ ✅ Row با اسکرول افقی - PUBG دیگر عمودی نمی‌شود
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             games.forEach { game ->
@@ -218,7 +229,14 @@ fun GamerScreen(navController: NavController) {
                                     onClick = { 
                                         selectedGame = if (game == "همه") null else game
                                     },
-                                    label = { Text(game, fontSize = 12.sp) }
+                                    label = { 
+                                        Text(
+                                            game, 
+                                            fontSize = 12.sp,
+                                            maxLines = 1
+                                        ) 
+                                    },
+                                    modifier = Modifier.height(36.dp)
                                 )
                             }
                         }
@@ -226,12 +244,17 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
+            // ✅ ✅ ✅ دکمه تست پینگ
             AnimatedCard(index = 4) {
                 Button(
                     onClick = {
                         isPinging = true
                         scope.launch {
-                            pingResults = GamerServerPinger.pingAllServers()
+                            try {
+                                pingResults = GamerServerPinger.pingAllServers()
+                            } catch (e: Exception) {
+                                // خطا را نادیده بگیر
+                            }
                             isPinging = false
                         }
                     },
@@ -252,6 +275,7 @@ fun GamerScreen(navController: NavController) {
                 }
             }
 
+            // ✅ ✅ ✅ نمایش نتایج
             if (pingResults.isNotEmpty()) {
                 val filtered = if (selectedGame != null) {
                     pingResults.filter { it.server.game == selectedGame }
@@ -316,6 +340,7 @@ fun GamerScreen(navController: NavController) {
     }
 }
 
+// ✅ ✅ ✅ کارت پینگ سرور
 @Composable
 fun ServerPingCard(result: PingResult, isBest: Boolean) {
     val pingColor = when {
@@ -372,6 +397,7 @@ fun ServerPingCard(result: PingResult, isBest: Boolean) {
     }
 }
 
+// ✅ ✅ ✅ نمودار پینگ لحظه‌ای
 @Composable
 fun PingChart(pingHistory: List<Long>) {
     Canvas(
@@ -386,6 +412,7 @@ fun PingChart(pingHistory: List<Long>) {
         val height = size.height
         val stepX = width / (pingHistory.size - 1).coerceAtLeast(1)
         
+        // خطوط افقی پس‌زمینه
         for (i in 0..4) {
             val y = height * (i / 4f)
             drawLine(
@@ -396,6 +423,7 @@ fun PingChart(pingHistory: List<Long>) {
             )
         }
         
+        // خط پینگ
         val path = Path()
         pingHistory.forEachIndexed { index, ping ->
             val x = index * stepX
@@ -413,6 +441,7 @@ fun PingChart(pingHistory: List<Long>) {
             style = Stroke(width = 3f, cap = StrokeCap.Round)
         )
         
+        // نقاط
         pingHistory.forEachIndexed { index, ping ->
             val x = index * stepX
             val y = height - (ping / maxPing) * height
