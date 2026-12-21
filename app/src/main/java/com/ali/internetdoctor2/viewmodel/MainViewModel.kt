@@ -371,30 +371,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ✅ ✅ ✅ تابع بهبود یافته blockAllOtherDevices
     fun blockAllOtherDevices() {
-        val config = _modemConfig.value ?: return
+        val config = _modemConfig.value ?: run {
+            _controlMessage.value = "❌ مودم تنظیم نشده\n\n💡 به صفحه بهینه‌ساز مودم بروید"
+            return
+        }
         val myMac = _myMacAddress.value
         if (myMac.isEmpty()) {
-            _controlMessage.value = "❌ ابتدا MAC گوشی خود را شناسایی کنید"
+            _controlMessage.value = "❌ MAC گوشی شناسایی نشده\n\n💡 دکمه «اسکن شبکه» را بزنید یا MAC را دستی وارد کنید"
             return
         }
         viewModelScope.launch {
             _isScanning.value = true
+            _controlMessage.value = "⏳ در حال قطع دستگاه‌ها..."
             try {
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
-                    _controlMessage.value = "❌ اتصال به مودم ناموفق"
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}\n\n💡 راه‌حل:\n• رمز مودم را چک کنید\n• IP مودم را چک کنید\n• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید"
+                    _isScanning.value = false
                     return@launch
                 }
                 val result = modemController.enableMacFiltering(config, myMac)
                 _controlMessage.value = if (result.isSuccess) {
                     _isBlocking.value = true
-                    "✅ ${result.getOrDefault("")}"
+                    "✅ ${result.getOrDefault("دستگاه‌های دیگر قطع شدند")}"
                 } else {
-                    "❌ ${result.exceptionOrNull()?.message}"
+                    "❌ ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}\n\n💡 راه‌حل جایگزین:\n• از پنل مودم استفاده کنید\n• به بخش MAC Filtering بروید\n• گوشی خود را در Whitelist قرار دهید"
                 }
             } catch (e: Exception) {
-                _controlMessage.value = "❌ خطا: ${e.message}"
+                _controlMessage.value = "❌ خطا: ${e.message}\n\n💡 راه‌حل جایگزین:\n• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید\n• به بخش MAC Filtering بروید"
             } finally {
                 _isScanning.value = false
             }
@@ -409,6 +415,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
                     _controlMessage.value = "❌ اتصال به مودم ناموفق"
+                    _isScanning.value = false
                     return@launch
                 }
                 val result = modemController.disableMacFiltering(config)
@@ -457,7 +464,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return ipInfoManager.getCachedIpInfo()
     }
 
-    // ✅ ✅ ✅ توابع جدید برای DeviceControlScreen
     fun setMyMacAddress(mac: String) {
         _myMacAddress.value = mac
     }
