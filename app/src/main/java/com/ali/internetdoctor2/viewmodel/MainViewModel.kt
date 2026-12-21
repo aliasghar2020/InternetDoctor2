@@ -456,4 +456,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun getCachedIpInfo(): IpInfo? {
         return ipInfoManager.getCachedIpInfo()
     }
+
+    // ✅ ✅ ✅ توابع جدید برای DeviceControlScreen
+    fun setMyMacAddress(mac: String) {
+        _myMacAddress.value = mac
+    }
+
+    fun setControlMessage(msg: String) {
+        _controlMessage.value = msg
+    }
 }
