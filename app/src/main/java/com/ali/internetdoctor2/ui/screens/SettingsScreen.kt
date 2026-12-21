@@ -29,7 +29,7 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.IpMonitorService
 import com.ali.internetdoctor2.ui.theme.*
-import com.ali.internetdoctor2.utils.ThemeManager  // ✅ ✅ ✅ import اضافه شد
+import com.ali.internetdoctor2.utils.ThemeManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
