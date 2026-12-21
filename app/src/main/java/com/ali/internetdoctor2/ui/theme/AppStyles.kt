@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ fun AnimatedCard(index: Int, content: @Composable () -> Unit) {
     }
 }
 
+// ✅ ✅ ✅ تغییر اصلی: Box → Column
 @Composable
 fun GradientCard(
     gradient: Brush,
@@ -43,7 +45,7 @@ fun GradientCard(
         modifier = modifier.shadow(elevation, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp)
     ) {
-        Box(
+        Column(  // ✅ ✅ ✅ اینجا تغییر کرد
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
@@ -77,14 +79,13 @@ fun IconBadge(
     }
 }
 
-// ✅ ✅ ✅ InfoRow - فقط یک‌بار در AppStyles.kt تعریف می‌شود
 @Composable
 fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-        Text(value, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
