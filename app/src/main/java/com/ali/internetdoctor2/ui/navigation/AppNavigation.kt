@@ -114,13 +114,13 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             GamerScreen(navController = navController)
         }
 
-        // بهینه‌ساز مودم
+        // ✅ بهینه‌ساز مودم (با viewModel)
         composable(
             "modem_optimizer",
             enterTransition = { slideInHorizontally { it } },
             exitTransition = { slideOutHorizontally { -it } }
         ) {
-            ModemOptimizerScreen(navController = navController)
+            ModemOptimizerScreen(navController = navController, viewModel = viewModel)
         }
 
         // کنترل دستگاه‌ها
