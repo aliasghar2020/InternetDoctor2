@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -34,6 +34,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -63,25 +64,23 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
     var manualMac by remember { mutableStateOf("") }
     var showBlockDialog by remember { mutableStateOf(false) }
     var autoDetectMessage by remember { mutableStateOf("") }
-    var isLocationGranted by remember { mutableStateOf(false) }
 
-    // ✅ ✅ ✅ درخواست دسترسی Location
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        isLocationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                           permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                      permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         
-        if (isLocationGranted) {
+        if (granted) {
             val mac = detectMyMac(context, devices)
             if (mac.isNotEmpty()) {
                 manualMac = mac
                 autoDetectMessage = "✅ MAC شناسایی شد: $mac"
             } else {
-                autoDetectMessage = "⚠️ MAC پیدا نشد - لطفاً از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
+                autoDetectMessage = "⚠️ MAC پیدا نشد\n\n📱 از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
             }
         } else {
-            autoDetectMessage = "❌ دسترسی Location لازم است\nبرای شناسایی MAC، اجازه دسترسی بدهید"
+            autoDetectMessage = "❌ دسترسی Location لازم است"
         }
     }
 
@@ -134,7 +133,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ ✅ ✅ لیست پیش‌نیازها
             AnimatedCard(index = 1) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -169,7 +167,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ ✅ ✅ دکمه اسکن شبکه
             AnimatedCard(index = 2) {
                 Button(
                     onClick = {
@@ -184,7 +181,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                                 devices = scannedDevices
                                 
                                 if (scannedDevices.isEmpty()) {
-                                    scanProgress = "⚠️ هیچ دستگاهی پیدا نشد\n\n💡 مطمئن شوید:\n• به WiFi مودم وصل هستید\n• VPN خاموش است\n• سایر دستگاه‌ها به WiFi وصل هستند"
+                                    scanProgress = "⚠️ هیچ دستگاهی پیدا نشد\n\n💡 مطمئن شوید:\n• به WiFi مودم وصل هستید\n• VPN خاموش است"
                                 } else {
                                     scanProgress = "✅ ${scannedDevices.size} دستگاه پیدا شد"
                                 }
@@ -236,7 +233,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ ✅ ✅ لیست دستگاه‌ها
             if (devices.isNotEmpty()) {
                 AnimatedCard(index = 4) {
                     Card(
@@ -282,7 +278,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ ✅ ✅ وضعیت MAC
             if (myMacAddress.isEmpty()) {
                 AnimatedCard(index = 5) {
                     OutlinedButton(
@@ -325,7 +320,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ ✅ ✅ دکمه قطع (همیشه فعال)
             AnimatedCard(index = 6) {
                 Button(
                     onClick = {
@@ -436,7 +430,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
         }
     }
 
-    // ✅ ✅ ✅ دیالوگ MAC با ۴ روش تشخیص
     if (showMacInputDialog) {
         AlertDialog(
             onDismissRequest = { showMacInputDialog = false },
@@ -455,7 +448,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     )
                     Spacer(Modifier.height(12.dp))
                     
-                    // ✅ ✅ ✅ دکمه کپی خودکار با ۴ روش
                     Button(
                         onClick = {
                             autoDetectMessage = "⏳ در حال شناسایی..."
@@ -476,7 +468,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                                     manualMac = mac
                                     autoDetectMessage = "✅ MAC شناسایی شد: $mac"
                                 } else {
-                                    autoDetectMessage = "⚠️ MAC پیدا نشد\n\n💡 از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
+                                    autoDetectMessage = "⚠️ MAC پیدا نشد\n\n📱 از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
                                 }
                             }
                         },
@@ -512,10 +504,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                             Text("1. تنظیمات گوشی → درباره گوشی → وضعیت", fontSize = 11.sp)
                             Text("2. آدرس MAC WiFi را کپی کنید", fontSize = 11.sp)
                             Text("3. در فیلد بالا Paste کنید", fontSize = 11.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text("یا از لیست دستگاه‌های بالا:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("• IP گوشی خود را پیدا کنید (معمولاً 192.168.1.x)", fontSize = 11.sp)
-                            Text("• MAC آن دستگاه را کپی کنید", fontSize = 11.sp)
                         }
                     }
                 }
@@ -541,7 +529,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
         )
     }
 
-    // ✅ ✅ ✅ دیالوگ تنظیم مودم
     if (showBlockDialog) {
         AlertDialog(
             onDismissRequest = { showBlockDialog = false },
@@ -572,21 +559,33 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
     }
 }
 
-// ✅ ✅ ✅ تابع تشخیص MAC گوشی با ۴ روش
+// ✅ ✅ ✅ تشخیص MAC با ۶ روش (بهبود یافته)
 private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String {
     val myIp = getMyWifiIp(context)
     
-    // ✅ روش ۱: تطبیق IP گوشی با لیست دستگاه‌ها
+    // ✅ روش ۱: تطبیق IP با لیست دستگاه‌ها
     if (myIp.isNotEmpty() && devices.isNotEmpty()) {
         val myDevice = devices.firstOrNull { 
             it.ip == myIp && it.mac.isNotEmpty() && it.mac != "02:00:00:00:00:00" && it.mac != "00:00:00:00:00:00"
         }
-        if (myDevice != null) {
-            return myDevice.mac.uppercase()
-        }
+        if (myDevice != null) return myDevice.mac.uppercase()
     }
     
-    // ✅ روش ۲: خواندن ARP table برای IP گوشی
+    // ✅ ✅ ✅ روش ۲: خواندن از فایل سیستم (بهترین روش در Android 10+)
+    val interfaces = listOf("wlan0", "wlan1", "wifi0", "ath0", "ath1", "ap0", "swlan0")
+    for (iface in interfaces) {
+        try {
+            val file = File("/sys/class/net/$iface/address")
+            if (file.exists()) {
+                val mac = file.readText().trim()
+                if (mac.isNotEmpty() && mac != "00:00:00:00:00:00" && mac != "02:00:00:00:00:00" && mac.length == 17) {
+                    return mac.uppercase()
+                }
+            }
+        } catch (e: Exception) { }
+    }
+    
+    // ✅ ✅ ✅ روش ۳: خواندن ARP table
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
@@ -607,36 +606,57 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         arpProcess.destroy()
     } catch (e: Exception) { }
     
-    // ✅ روش ۳: NetworkInterface
+    // ✅ ✅ ✅ روش ۴: دستور ip link
     try {
-        val interfaces = NetworkInterface.getNetworkInterfaces()
-        for (intf in interfaces) {
-            if (intf.name == "wlan0" || intf.name == "wlan1") {
+        val process = Runtime.getRuntime().exec("ip link show")
+        val reader = BufferedReader(InputStreamReader(process.inputStream))
+        var line: String?
+        var currentIface = ""
+        while (reader.readLine().also { line = it } != null) {
+            val l = line!!.trim()
+            if (l.contains(": wlan") || l.contains(": ath") || l.contains(": ap")) {
+                currentIface = l
+            } else if (l.contains("link/ether") && (currentIface.contains("wlan") || currentIface.contains("ath") || currentIface.contains("ap"))) {
+                val regex = Regex("link/ether\\s+([0-9a-fA-F:]{17})")
+                val match = regex.find(l)
+                val mac = match?.groupValues?.get(1)
+                if (mac != null && mac != "02:00:00:00:00:00") {
+                    reader.close()
+                    process.destroy()
+                    return mac.uppercase()
+                }
+            }
+        }
+        reader.close()
+        process.destroy()
+    } catch (e: Exception) { }
+    
+    // ✅ روش ۵: NetworkInterface
+    try {
+        val netInterfaces = NetworkInterface.getNetworkInterfaces()
+        for (intf in netInterfaces) {
+            if (intf.name.startsWith("wlan") || intf.name.startsWith("ath") || intf.name == "ap0") {
                 val hardwareAddress = intf.hardwareAddress
                 if (hardwareAddress != null && hardwareAddress.isNotEmpty()) {
                     val mac = hardwareAddress.joinToString(":") { String.format("%02X", it) }
-                    if (mac != "02:00:00:00:00:00") {
-                        return mac
-                    }
+                    if (mac != "02:00:00:00:00:00") return mac
                 }
             }
         }
     } catch (e: Exception) { }
     
-    // ✅ روش ۴: WifiManager
+    // ✅ روش ۶: WifiManager
     try {
         val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
         @Suppress("DEPRECATION")
         val mac = wifiManager.connectionInfo.macAddress
-        if (mac != null && mac != "02:00:00:00:00:00") {
-            return mac.uppercase()
-        }
+        if (mac != null && mac != "02:00:00:00:00:00") return mac.uppercase()
     } catch (e: Exception) { }
     
     return ""
 }
 
-// ✅ ✅ ✅ اسکن با ARP table
+// ✅ ✅ ✅ اسکن با ARP + ip neigh + ping sweep
 private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> Unit): List<NetworkDevice> = withContext(Dispatchers.IO) {
     val devices = mutableListOf<NetworkDevice>()
     val myIp = getMyWifiIp(context)
@@ -648,6 +668,7 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
     
     onProgress("📋 خواندن ARP table...")
     
+    // ✅ روش ۱: /proc/net/arp
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
@@ -658,27 +679,42 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
             if (parts.size >= 4) {
                 val ip = parts[0]
                 val mac = parts[3]
-                val flags = parts.getOrNull(2) ?: ""
-                val isComplete = flags.contains("0x2") || flags.contains("0x6")
-                
-                if (ip != myIp && mac != "00:00:00:00:00:00" && isComplete) {
-                    devices.add(NetworkDevice(
-                        ip = ip, 
-                        mac = mac.uppercase(), 
-                        name = resolveHostName(ip), 
-                        isAlive = true
-                    ))
+                if (ip != myIp && mac != "00:00:00:00:00:00" && mac != "02:00:00:00:00:00") {
+                    devices.add(NetworkDevice(ip = ip, mac = mac.uppercase(), name = resolveHostName(ip), isAlive = true))
                 }
             }
         }
         reader.close()
         arpProcess.destroy()
-    } catch (e: Exception) {
-        onProgress("❌ خطا در خواندن ARP: ${e.message}")
-    }
+    } catch (e: Exception) { }
     
-    // ✅ ✅ ✅ ping sweep تکمیلی
-    if (devices.size < 3) {
+    // ✅ ✅ ✅ روش ۲: ip neigh show (بهتر از /proc/net/arp)
+    try {
+        val process = Runtime.getRuntime().exec("ip neigh show")
+        val reader = BufferedReader(InputStreamReader(process.inputStream))
+        var line: String?
+        while (reader.readLine().also { line = it } != null) {
+            val parts = line!!.split("\\s+".toRegex())
+            if (parts.size >= 5) {
+                val ip = parts[0]
+                val state = parts.getOrNull(2) ?: ""
+                val macIndex = parts.indexOf("lladdr")
+                if (macIndex >= 0 && macIndex + 1 < parts.size) {
+                    val mac = parts[macIndex + 1]
+                    if (ip != myIp && (state == "REACHABLE" || state == "STALE" || state == "DELAYED") && mac != "00:00:00:00:00:00") {
+                        if (devices.none { it.ip == ip }) {
+                            devices.add(NetworkDevice(ip = ip, mac = mac.uppercase(), name = resolveHostName(ip), isAlive = true))
+                        }
+                    }
+                }
+            }
+        }
+        reader.close()
+        process.destroy()
+    } catch (e: Exception) { }
+    
+    // ✅ ✅ ✅ روش ۳: ping sweep تکمیلی
+    if (devices.size < 5) {
         onProgress("🔍 اسکن IP ها (ping sweep)...")
         val subnet = myIp.substringBeforeLast(".")
         val existingIps = devices.map { it.ip }.toSet()
@@ -689,7 +725,7 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
                 val ip = "$subnet.$i"
                 if (ip != myIp && ip !in existingIps) {
                     try {
-                        val reachable = InetAddress.getByName(ip).isReachable(800)
+                        val reachable = InetAddress.getByName(ip).isReachable(600)
                         if (reachable) NetworkDevice(ip = ip, mac = "", name = resolveHostName(ip), isAlive = true) 
                         else null
                     } catch (e: Exception) { null }
@@ -749,15 +785,4 @@ private fun resolveHostName(ip: String): String {
         val name = InetAddress.getByName(ip).hostName
         if (name != ip) name else ""
     } catch (e: Exception) { "" }
-}
-
-@Composable
-fun StatusRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-    }
 }
