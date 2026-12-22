@@ -1,12 +1,15 @@
 package com.ali.internetdoctor2.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -64,24 +67,40 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
     var manualMac by remember { mutableStateOf("") }
     var showBlockDialog by remember { mutableStateOf(false) }
     var autoDetectMessage by remember { mutableStateOf("") }
+    var detectedMacRaw by remember { mutableStateOf("") }
+    var hasLocationPermission by remember { mutableStateOf(false) }
 
+    // ✅ ✅ ✅ درخواست دسترسی Location
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                      permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                               permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         
-        if (granted) {
+        if (hasLocationPermission) {
+            // ✅ بعد از grant، دوباره تلاش کن
             val mac = detectMyMac(context, devices)
-            if (mac.isNotEmpty()) {
+            if (mac.isNotEmpty() && mac != "02:00:00:00:00:00") {
                 manualMac = mac
+                detectedMacRaw = mac
                 autoDetectMessage = "✅ MAC شناسایی شد: $mac"
             } else {
-                autoDetectMessage = "⚠️ MAC پیدا نشد\n\n📱 از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
+                detectedMacRaw = mac
+                autoDetectMessage = "⚠️ با وجود دسترسی Location هم شناسایی نشد\n\n" +
+                    "📱 لطفاً دستی از تنظیمات گوشی کپی کنید:\n" +
+                    "تنظیمات → درباره گوشی → وضعیت → MAC WiFi"
             }
         } else {
-            autoDetectMessage = "❌ دسترسی Location لازم است"
+            autoDetectMessage = "❌ بدون دسترسی Location، شناسایی MAC ممکن نیست\n\n" +
+                "💡 لطفاً اجازه دسترسی Location را بدهید یا دستی وارد کنید"
         }
+    }
+
+    // ✅ ✅ ✅ بررسی اولیه دسترسی
+    LaunchedEffect(Unit) {
+        hasLocationPermission = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     val connectionInfo = remember {
@@ -133,6 +152,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
+            // ✅ ✅ ✅ لیست پیش‌نیازها
             AnimatedCard(index = 1) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -155,7 +175,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                         )
                         RequirementRow(
                             label = "MAC گوشی شناسایی شده",
-                            isMet = myMacAddress.isNotEmpty(),
+                            isMet = myMacAddress.isNotEmpty() && myMacAddress != "02:00:00:00:00:00",
                             hint = "اسکن شبکه یا وارد کردن دستی MAC"
                         )
                         RequirementRow(
@@ -167,6 +187,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
+            // ✅ ✅ ✅ دکمه اسکن شبکه
             AnimatedCard(index = 2) {
                 Button(
                     onClick = {
@@ -181,16 +202,19 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                                 devices = scannedDevices
                                 
                                 if (scannedDevices.isEmpty()) {
-                                    scanProgress = "⚠️ هیچ دستگاهی پیدا نشد\n\n💡 مطمئن شوید:\n• به WiFi مودم وصل هستید\n• VPN خاموش است"
+                                    scanProgress = "⚠️ هیچ دستگاهی پیدا نشد\n\n💡 مطمئن شوید:\n• به WiFi مودم وصل هستید\n• VPN خاموش است\n• سایر دستگاه‌ها به WiFi وصل هستند"
                                 } else {
                                     scanProgress = "✅ ${scannedDevices.size} دستگاه پیدا شد"
                                 }
                                 
                                 if (myMacAddress.isEmpty() && scannedDevices.isNotEmpty()) {
                                     val detectedMac = detectMyMac(context, scannedDevices)
-                                    if (detectedMac.isNotEmpty()) {
+                                    detectedMacRaw = detectedMac
+                                    if (detectedMac.isNotEmpty() && detectedMac != "02:00:00:00:00:00") {
                                         viewModel.setMyMacAddress(detectedMac)
                                         scanProgress = "✅ ${scannedDevices.size} دستگاه پیدا شد\nMAC گوشی: $detectedMac"
+                                    } else if (detectedMac.isNotEmpty()) {
+                                        scanProgress = "⚠️ ${scannedDevices.size} دستگاه پیدا شد\nMAC گوشی: $detectedMac (نامعتبر)\n\n💡 از دکمه «کپی خودکار MAC» استفاده کنید"
                                     }
                                 }
                             } catch (e: Exception) {
@@ -233,6 +257,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
+            // ✅ ✅ ✅ لیست دستگاه‌ها
             if (devices.isNotEmpty()) {
                 AnimatedCard(index = 4) {
                     Card(
@@ -278,13 +303,15 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            if (myMacAddress.isEmpty()) {
+            // ✅ ✅ ✅ وضعیت MAC
+            if (myMacAddress.isEmpty() || myMacAddress == "02:00:00:00:00:00") {
                 AnimatedCard(index = 5) {
                     OutlinedButton(
                         onClick = { 
                             showMacInputDialog = true
                             autoDetectMessage = ""
                             manualMac = ""
+                            detectedMacRaw = ""
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = AppShapes.ButtonShape,
@@ -320,6 +347,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
+            // ✅ ✅ ✅ دکمه قطع (همیشه فعال)
             AnimatedCard(index = 6) {
                 Button(
                     onClick = {
@@ -333,8 +361,8 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                             modemConfig == null -> {
                                 showBlockDialog = true
                             }
-                            myMacAddress.isEmpty() -> {
-                                viewModel.setControlMessage("❌ MAC گوشی شناسایی نشده\n\n💡 دکمه «اسکن شبکه» را بزنید یا MAC را دستی وارد کنید")
+                            myMacAddress.isEmpty() || myMacAddress == "02:00:00:00:00:00" -> {
+                                viewModel.setControlMessage("❌ MAC گوشی شناسایی نشده\n\n💡 دکمه «وارد کردن MAC گوشی» را بزنید")
                                 showMacInputDialog = true
                             }
                             else -> {
@@ -430,6 +458,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
         }
     }
 
+    // ✅ ✅ ✅ دیالوگ MAC با بهبودهای جدید
     if (showMacInputDialog) {
         AlertDialog(
             onDismissRequest = { showMacInputDialog = false },
@@ -441,34 +470,77 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = manualMac,
-                        onValueChange = { manualMac = it },
-                        label = { Text("MAC Address (مثال: AA:BB:CC:11:22:33)") },
+                        onValueChange = { 
+                            // ✅ ✅ ✅ فرمت خودکار - فقط کاراکترهای مجاز
+                            val cleaned = it.uppercase().replace(Regex("[^A-F0-9:]"), "")
+                            manualMac = cleaned
+                        },
+                        label = { Text("MAC Address") },
+                        placeholder = { Text("AA:BB:CC:11:22:33") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        isError = manualMac.isNotEmpty() && !manualMac.matches(Regex("^([0-9A-F]{2}[:-]){5}([0-9A-F]{2})$")) && manualMac.length > 0
                     )
+                    
+                    // ✅ ✅ ✅ نمایش MAC تشخیص داده شده (حتی اگر نامعتبر باشد)
+                    if (detectedMacRaw.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (detectedMacRaw == "02:00:00:00:00:00") 
+                                    Color(0xFFFFF3CD) else MaterialTheme.colorScheme.primaryContainer
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (detectedMacRaw == "02:00:00:00:00:00") Icons.Default.Warning else Icons.Default.Info,
+                                    null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text("MAC تشخیص داده شده:", fontSize = 11.sp)
+                                    Text(
+                                        detectedMacRaw,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (detectedMacRaw == "02:00:00:00:00:00") 
+                                            Color(0xFF856404) else AppColors.Primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    
                     Spacer(Modifier.height(12.dp))
                     
+                    // ✅ ✅ ✅ دکمه کپی خودکار با درخواست Location
                     Button(
                         onClick = {
                             autoDetectMessage = "⏳ در حال شناسایی..."
                             
-                            val hasPermission = ContextCompat.checkSelfPermission(
-                                context, Manifest.permission.ACCESS_FINE_LOCATION
-                            ) == PackageManager.PERMISSION_GRANTED
-                            
-                            if (!hasPermission) {
+                            if (!hasLocationPermission) {
+                                // ✅ درخواست دسترسی Location
                                 locationPermissionLauncher.launch(arrayOf(
                                     Manifest.permission.ACCESS_FINE_LOCATION,
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 ))
-                                autoDetectMessage = "⏳ در حال درخواست دسترسی..."
+                                autoDetectMessage = "⏳ در حال درخواست دسترسی Location..."
                             } else {
+                                // ✅ دسترسی داریم - تشخیص MAC
                                 val mac = detectMyMac(context, devices)
-                                if (mac.isNotEmpty()) {
+                                detectedMacRaw = mac
+                                if (mac.isNotEmpty() && mac != "02:00:00:00:00:00") {
                                     manualMac = mac
                                     autoDetectMessage = "✅ MAC شناسایی شد: $mac"
                                 } else {
-                                    autoDetectMessage = "⚠️ MAC پیدا نشد\n\n📱 از تنظیمات گوشی کپی کنید:\nتنظیمات → درباره گوشی → وضعیت → MAC WiFi"
+                                    autoDetectMessage = "⚠️ MAC پیدا نشد (Android 10+ محدودیت دارد)\n\n" +
+                                        "📱 لطفاً از تنظیمات گوشی کپی کنید:\n" +
+                                        "تنظیمات → درباره گوشی → وضعیت → MAC WiFi"
                                 }
                             }
                         },
@@ -479,6 +551,41 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                         Icon(Icons.Default.ContentCopy, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("کپی خودکار MAC گوشی", color = Color.White, fontSize = 13.sp)
+                    }
+                    
+                    // ✅ ✅ ✅ دکمه Paste از کلیپ‌بورد
+                    Button(
+                        onClick = {
+                            try {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = clipboard.primaryClip
+                                if (clip != null && clip.itemCount > 0) {
+                                    val text = clip.getItemAt(0).text?.toString() ?: ""
+                                    // ✅ ✅ ✅ استخراج MAC از کلیپ‌بورد
+                                    val macRegex = Regex("([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})")
+                                    val match = macRegex.find(text)
+                                    if (match != null) {
+                                        manualMac = match.value.uppercase()
+                                        autoDetectMessage = "✅ از کلیپ‌بورد کپی شد: ${match.value.uppercase()}"
+                                    } else {
+                                        autoDetectMessage = "⚠️ در کلیپ‌بورد MAC معتبر یافت نشد\n\n" +
+                                            "💡 ابتدا MAC را از تنظیمات گوشی کپی کنید"
+                                    }
+                                } else {
+                                    autoDetectMessage = "⚠️ کلیپ‌بورد خالی است\n\n" +
+                                        "💡 ابتدا MAC را از تنظیمات گوشی کپی کنید"
+                                }
+                            } catch (e: Exception) {
+                                autoDetectMessage = "❌ خطا در دسترسی به کلیپ‌بورد"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.ButtonShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Teal)
+                    ) {
+                        Icon(Icons.Default.ContentPaste, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Paste از کلیپ‌بورد", color = Color.White, fontSize = 13.sp)
                     }
                     
                     if (autoDetectMessage.isNotEmpty()) {
@@ -494,16 +601,23 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     
                     Spacer(Modifier.height(12.dp))
                     
+                    // ✅ ✅ ✅ راهنمای کامل
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            Text("💡 اگر خودکار کار نکرد:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Spacer(Modifier.height(4.dp))
-                            Text("1. تنظیمات گوشی → درباره گوشی → وضعیت", fontSize = 11.sp)
-                            Text("2. آدرس MAC WiFi را کپی کنید", fontSize = 11.sp)
-                            Text("3. در فیلد بالا Paste کنید", fontSize = 11.sp)
+                            Text("💡 راهنمای پیدا کردن MAC:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("📱 روش ۱ (از گوشی):", fontWeight = FontWeight.Medium, fontSize = 11.sp)
+                            Text("1. تنظیمات → درباره گوشی → وضعیت", fontSize = 11.sp)
+                            Text("2. MAC WiFi را کپی کنید", fontSize = 11.sp)
+                            Text("3. دکمه «Paste از کلیپ‌بورد» را بزنید", fontSize = 11.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("📋 روش ۲ (از لیست دستگاه‌ها):", fontWeight = FontWeight.Medium, fontSize = 11.sp)
+                            Text("• IP گوشی خود را در لیست بالا پیدا کنید", fontSize = 11.sp)
+                            Text("• MAC آن دستگاه را کپی کنید", fontSize = 11.sp)
+                            Text("• در فیلد بالا Paste کنید", fontSize = 11.sp)
                         }
                     }
                 }
@@ -511,11 +625,12 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
             confirmButton = {
                 Button(
                     onClick = {
-                        if (manualMac.matches(Regex("^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$"))) {
+                        if (manualMac.matches(Regex("^([0-9A-F]{2}[:-]){5}([0-9A-F]{2})$"))) {
                             viewModel.setMyMacAddress(manualMac.uppercase())
                             showMacInputDialog = false
                             manualMac = ""
                             autoDetectMessage = ""
+                            detectedMacRaw = ""
                         } else {
                             autoDetectMessage = "❌ فرمت MAC اشتباه است\nمثال: AA:BB:CC:11:22:33"
                         }
@@ -559,7 +674,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
     }
 }
 
-// ✅ ✅ ✅ تشخیص MAC با ۶ روش (بهبود یافته)
+// ✅ ✅ ✅ تشخیص MAC با ۶ روش
 private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String {
     val myIp = getMyWifiIp(context)
     
@@ -571,7 +686,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         if (myDevice != null) return myDevice.mac.uppercase()
     }
     
-    // ✅ ✅ ✅ روش ۲: خواندن از فایل سیستم (بهترین روش در Android 10+)
+    // ✅ ✅ ✅ روش ۲: خواندن از فایل سیستم (بهترین روش)
     val interfaces = listOf("wlan0", "wlan1", "wifi0", "ath0", "ath1", "ap0", "swlan0")
     for (iface in interfaces) {
         try {
@@ -585,7 +700,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         } catch (e: Exception) { }
     }
     
-    // ✅ ✅ ✅ روش ۳: خواندن ARP table
+    // ✅ روش ۳: ARP table
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
@@ -606,7 +721,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         arpProcess.destroy()
     } catch (e: Exception) { }
     
-    // ✅ ✅ ✅ روش ۴: دستور ip link
+    // ✅ روش ۴: ip link show
     try {
         val process = Runtime.getRuntime().exec("ip link show")
         val reader = BufferedReader(InputStreamReader(process.inputStream))
@@ -645,7 +760,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         }
     } catch (e: Exception) { }
     
-    // ✅ روش ۶: WifiManager
+    // ✅ روش ۶: WifiManager (نیاز به Location در Android 10+)
     try {
         val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
         @Suppress("DEPRECATION")
@@ -653,7 +768,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         if (mac != null && mac != "02:00:00:00:00:00") return mac.uppercase()
     } catch (e: Exception) { }
     
-    return ""
+    return "02:00:00:00:00:00"
 }
 
 // ✅ ✅ ✅ اسکن با ARP + ip neigh + ping sweep
@@ -668,7 +783,6 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
     
     onProgress("📋 خواندن ARP table...")
     
-    // ✅ روش ۱: /proc/net/arp
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
@@ -688,7 +802,6 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
         arpProcess.destroy()
     } catch (e: Exception) { }
     
-    // ✅ ✅ ✅ روش ۲: ip neigh show (بهتر از /proc/net/arp)
     try {
         val process = Runtime.getRuntime().exec("ip neigh show")
         val reader = BufferedReader(InputStreamReader(process.inputStream))
@@ -713,7 +826,6 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
         process.destroy()
     } catch (e: Exception) { }
     
-    // ✅ ✅ ✅ روش ۳: ping sweep تکمیلی
     if (devices.size < 5) {
         onProgress("🔍 اسکن IP ها (ping sweep)...")
         val subnet = myIp.substringBeforeLast(".")
