@@ -105,7 +105,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             AdvancedScreen(viewModel = viewModel, navController = navController)
         }
 
-        // ✅ حالت گیمر (بازطراحی شده)
+        // حالت گیمر
         composable(
             "gamer",
             enterTransition = { slideInHorizontally { it } },
@@ -195,13 +195,13 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             DnsChangerScreen(navController = navController)
         }
 
-        // اسکن کانال WiFi
+        // ✅ اسکن کانال WiFi (با viewModel)
         composable(
             "wifi_scanner",
             enterTransition = { slideInHorizontally { it } },
             exitTransition = { slideOutHorizontally { -it } }
         ) {
-            WifiScannerScreen(navController = navController)
+            WifiScannerScreen(viewModel = viewModel, navController = navController)
         }
 
         // راهنمای مودم
