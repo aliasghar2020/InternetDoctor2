@@ -1,7 +1,15 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,25 +24,72 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.network.WifiChannelScanner
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
+
+// ✅ ✅ ✅ داده‌های محلی برای این صفحه
+data class ChannelInfo(
+    val channel: Int,
+    val count: Int
+)
+
+data class WifiScanResult(
+    val currentChannel: Int,
+    val bestChannel: Int,
+    val busyChannels: List<ChannelInfo>,
+    val freeChannels: List<Int>,
+    val allNetworks: List<NetworkInfo>
+)
+
+data class NetworkInfo(
+    val ssid: String,
+    val channel: Int,
+    val signalStrength: Int
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scanner = remember { WifiChannelScanner(context) }
     val modemConfig by viewModel.modemConfig.collectAsState()
 
     var isScanning by remember { mutableStateOf(false) }
-    var scanResult by remember { mutableStateOf<WifiChannelScanner.ScanResult?>(null) }
+    var scanResult by remember { mutableStateOf<WifiScanResult?>(null) }
     var isChanging by remember { mutableStateOf(false) }
     var changeMessage by remember { mutableStateOf<String?>(null) }
     var changeSuccess by remember { mutableStateOf(false) }
+    var hasPermission by remember { mutableStateOf(false) }
+
+    // ✅ ✅ ✅ درخواست دسترسی Location
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        hasPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                       permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        
+        if (hasPermission) {
+            // شروع اسکن بعد از گرفتن دسترسی
+            scope.launch {
+                isScanning = true
+                scanResult = null
+                scanResult = performWifiScan(context)
+                isScanning = false
+            }
+        } else {
+            changeMessage = "❌ بدون دسترسی Location، اسکن WiFi ممکن نیست"
+        }
+    }
+
+    // بررسی اولیه دسترسی
+    LaunchedEffect(Unit) {
+        hasPermission = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
 
     Scaffold(
         topBar = {
@@ -53,11 +108,18 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 actions = {
                     IconButton(onClick = {
-                        isScanning = true
-                        scanResult = null
-                        scope.launch {
-                            scanResult = scanner.scanChannels()
-                            isScanning = false
+                        if (!hasPermission) {
+                            locationPermissionLauncher.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ))
+                        } else {
+                            scope.launch {
+                                isScanning = true
+                                scanResult = null
+                                scanResult = performWifiScan(context)
+                                isScanning = false
+                            }
                         }
                     }) {
                         Icon(Icons.Default.Refresh, "اسکن مجدد")
@@ -89,7 +151,7 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "را برای مودم خود پیدا کنید بهترین WiFi کانال",
+                        "بهترین کانال WiFi را برای مودم خود پیدا کنید",
                         color = Color.White.copy(alpha = 0.9f),
                         fontSize = 13.sp
                     )
@@ -100,11 +162,19 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
             AnimatedCard(index = 1) {
                 Button(
                     onClick = {
-                        isScanning = true
-                        scanResult = null
-                        scope.launch {
-                            scanResult = scanner.scanChannels()
-                            isScanning = false
+                        if (!hasPermission) {
+                            locationPermissionLauncher.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ))
+                            changeMessage = "⏳ در حال درخواست دسترسی Location..."
+                        } else {
+                            scope.launch {
+                                isScanning = true
+                                scanResult = null
+                                scanResult = performWifiScan(context)
+                                isScanning = false
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -125,7 +195,8 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // نتیجه اسکن
-            scanResult?.let { result ->
+            val result = scanResult
+            if (result != null) {
                 // پیشنهاد
                 AnimatedCard(index = 2) {
                     GradientCard(
@@ -140,7 +211,7 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                             if (result.currentChannel == result.bestChannel)
                                 "کانال فعلی شما بهینه است 👍"
                             else
-                                "کانال ${result.currentChannel} شلوغ است. به کانال ${result.bestChannel} تغییر دهید ⚠️",
+                                "⚠️ کانال ${result.currentChannel} شلوغ است. به کانال ${result.bestChannel} تغییر دهید",
                             color = Color.White,
                             fontSize = 13.sp
                         )
@@ -173,13 +244,13 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                                     val config = modemConfig
                                     
                                     if (config == null) {
-                                        changeMessage = "❌ ابتدا مودم را در صفحه بهینه‌ساز تنظیم کنید\n\n💡 دکمه «تنظیمات مودم» را بزنید"
+                                        changeMessage = "❌ ابتدا مودم را در صفحه بهینه‌ساز تنظیم کنید\n\n💡 دکمه «تغییر اطلاعات مودم» را بزنید"
                                         changeSuccess = false
                                         isChanging = false
                                         return@launch
                                     }
                                     
-                                    // ✅ ✅ ✅ تلاش برای تغییر خودکار کانال
+                                    // تلاش برای تغییر خودکار کانال
                                     val success = tryChangeChannelAutomatically(
                                         ip = config.ipAddress,
                                         username = config.username,
@@ -192,7 +263,6 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                                         changeMessage = "✅ کانال با موفقیت به $newChannel تغییر کرد!\n\n💡 اگر WiFi قطع شد، دوباره وصل شوید"
                                         changeSuccess = true
                                     } else {
-                                        // ✅ ✅ ✅ fallback: باز کردن مستقیم صفحه تنظیمات
                                         changeMessage = "⚠️ تغییر خودکار ناموفق بود\n\n" +
                                             "🔧 باز کردن صفحه تنظیمات WiFi مودم...\n" +
                                             "در صفحه باز شده:\n" +
@@ -200,7 +270,7 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                                             "• Save را بزنید"
                                         changeSuccess = false
                                         
-                                        // باز کردن deep link به صفحه تنظیمات
+                                        // باز کردن مستقیم صفحه تنظیمات WiFi
                                         try {
                                             val settingsUrl = when (config.brand.lowercase()) {
                                                 "tp-link" -> "http://${config.ipAddress}/admin/wireless.asp"
@@ -245,8 +315,9 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
 
-                // ✅ ✅ ✅ پیام نتیجه تغییر
-                changeMessage?.let { msg ->
+                // پیام نتیجه تغییر
+                val msg = changeMessage
+                if (msg != null) {
                     AnimatedCard(index = 4) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -306,7 +377,7 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                             if (result.busyChannels.isEmpty()) {
                                 Text("✅ هیچ کانال شلوغی یافت نشد", color = AppColors.Success)
                             } else {
-                                result.busyChannels.forEach { ch ->
+                                result.busyChannels.forEach { ch: ChannelInfo ->
                                     Text("⚠️ کانال ${ch.channel} - ${ch.count} شبکه")
                                 }
                             }
@@ -324,32 +395,38 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("✅ کانال‌های آزاد", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
-                            result.freeChannels.forEach { ch ->
+                            result.freeChannels.forEach { ch: Int ->
                                 Text("• کانال $ch", color = AppColors.Primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
-            } ?: run {
-                if (!isScanning) {
-                    AnimatedCard(index = 2) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = AppShapes.CardShape,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            } else if (!isScanning) {
+                AnimatedCard(index = 2) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    Icons.Default.Wifi,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                    modifier = Modifier.size(64.dp)
+                            Icon(
+                                Icons.Default.Wifi,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text("برای شروع، دکمه اسکن را بزنید")
+                            if (!hasPermission) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "⚠️ دسترسی Location لازم است",
+                                    color = AppColors.Warning,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                Spacer(Modifier.height(16.dp))
-                                Text("برای شروع، دکمه اسکن را بزنید")
                             }
                         }
                     }
@@ -361,7 +438,83 @@ fun WifiScannerScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ تابع تغییر خودکار کانال - تلاش با روش‌های مختلف
+// ✅ ✅ ✅ تابع اسکن WiFi با WifiManager
+private fun performWifiScan(context: Context): WifiScanResult {
+    val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    
+    // ✅ دریافت کانال فعلی
+    val currentChannel = try {
+        @Suppress("DEPRECATION")
+        val wifiInfo = wifiManager.connectionInfo
+        // Android معمولاً فرکانس را برمی‌گرداند، باید به کانال تبدیل شود
+        val freq = wifiInfo.frequency
+        if (freq > 0) frequencyToChannel(freq) else 1
+    } catch (e: Exception) {
+        1
+    }
+    
+    // ✅ اسکن شبکه‌های WiFi
+    val networks = mutableListOf<NetworkInfo>()
+    
+    try {
+        @Suppress("DEPRECATION")
+        val scanResults = wifiManager.scanResults
+        if (scanResults != null) {
+            for (result in scanResults) {
+                val freq = result.frequency
+                val channel = frequencyToChannel(freq)
+                val signal = result.level
+                networks.add(NetworkInfo(result.SSID ?: "Unknown", channel, signal))
+            }
+        }
+    } catch (e: Exception) {
+        // اسکن ممکن است نیاز به دسترسی داشته باشد
+    }
+    
+    // ✅ محاسبه تعداد شبکه در هر کانال
+    val channelCounts = mutableMapOf<Int, Int>()
+    for (net in networks) {
+        channelCounts[net.channel] = (channelCounts[net.channel] ?: 0) + 1
+    }
+    
+    // ✅ پیدا کردن کانال‌های شلوغ (بیش از 2 شبکه)
+    val busyChannels = channelCounts.entries
+        .filter { it.value > 2 }
+        .map { ChannelInfo(it.key, it.value) }
+        .sortedBy { it.channel }
+    
+    // ✅ پیدا کردن کانال‌های آزاد (کانال 1-13 که شبکه ندارند یا کم دارند)
+    val freeChannels = (1..13).filter { ch ->
+        (channelCounts[ch] ?: 0) <= 1
+    }
+    
+    // ✅ پیدا کردن بهترین کانال (کانال آزاد با کمترین تداخل)
+    val bestChannel = freeChannels.firstOrNull() ?: 
+        channelCounts.entries.minByOrNull { it.value }?.key ?: 1
+    
+    return WifiScanResult(
+        currentChannel = currentChannel,
+        bestChannel = bestChannel,
+        busyChannels = busyChannels,
+        freeChannels = freeChannels,
+        allNetworks = networks
+    )
+}
+
+// ✅ ✅ ✅ تبدیل فرکانس به کانال
+private fun frequencyToChannel(freq: Int): Int {
+    return when {
+        freq <= 0 -> 1
+        freq < 2412 -> 1
+        freq == 2484 -> 14
+        freq < 5000 -> (freq - 2407) / 5
+        freq == 5935 -> 2
+        freq < 5935 -> (freq - 5000) / 5
+        else -> (freq - 5950) / 5
+    }
+}
+
+// ✅ ✅ ✅ تابع تغییر خودکار کانال
 private suspend fun tryChangeChannelAutomatically(
     ip: String,
     username: String,
@@ -374,57 +527,24 @@ private suspend fun tryChangeChannelAutomatically(
         android.util.Base64.NO_WRAP
     )
     
-    // ✅ ✅ ✅ تعریف درخواست‌ها برای برندهای مختلف
     val attempts = when (brand.lowercase()) {
         "tp-link" -> listOf(
-            Triple(
-                "http://$ip/admin/mu_wlan.cgi?action=save&wireless.channel=$newChannel",
-                "POST",
-                ""
-            ),
-            Triple(
-                "http://$ip/admin/wireless_settings.cgi",
-                "POST",
-                "channel=$newChannel&channelWidth=40MHz"
-            )
+            Triple("http://$ip/admin/mu_wlan.cgi?action=save&wireless.channel=$newChannel", "POST", ""),
+            Triple("http://$ip/admin/wireless_settings.cgi", "POST", "channel=$newChannel&channelWidth=40MHz")
         )
         "tenda" -> listOf(
-            Triple(
-                "http://$ip/goform/setWireless",
-                "POST",
-                "channel=$newChannel&bandWidth=40MHz"
-            ),
-            Triple(
-                "http://$ip/goform/WifiSet",
-                "POST",
-                "Channel=$newChannel"
-            )
+            Triple("http://$ip/goform/setWireless", "POST", "channel=$newChannel&bandWidth=40MHz"),
+            Triple("http://$ip/goform/WifiSet", "POST", "Channel=$newChannel")
         )
         "d-link" -> listOf(
-            Triple(
-                "http://$ip/formset/wlan_basic",
-                "POST",
-                "channel=$newChannel"
-            ),
-            Triple(
-                "http://$ip/settings/wlan_basic.html",
-                "POST",
-                "channel=$newChannel"
-            )
+            Triple("http://$ip/formset/wlan_basic", "POST", "channel=$newChannel"),
+            Triple("http://$ip/settings/wlan_basic.html", "POST", "channel=$newChannel")
         )
         "zyxel" -> listOf(
-            Triple(
-                "http://$ip/xml-bin/wlan_basic.xml",
-                "POST",
-                "<channel>$newChannel</channel>"
-            )
+            Triple("http://$ip/xml-bin/wlan_basic.xml", "POST", "<channel>$newChannel</channel>")
         )
         "huawei" -> listOf(
-            Triple(
-                "http://$ip/api/net/wlan/basic",
-                "POST",
-                "{\"Channel\":$newChannel}"
-            )
+            Triple("http://$ip/api/net/wlan/basic", "POST", "{\"Channel\":$newChannel}")
         )
         else -> listOf(
             Triple("http://$ip/wireless_settings.cgi", "POST", "channel=$newChannel"),
@@ -433,7 +553,6 @@ private suspend fun tryChangeChannelAutomatically(
         )
     }
     
-    // ✅ ✅ ✅ امتحان هر روش
     for ((urlStr, method, body) in attempts) {
         try {
             val conn = java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection
@@ -454,7 +573,6 @@ private suspend fun tryChangeChannelAutomatically(
             val code = conn.responseCode
             conn.disconnect()
             
-            // ✅ اگر مودم پاسخ موفق داد
             if (code in 200..299) {
                 return@withContext true
             }
