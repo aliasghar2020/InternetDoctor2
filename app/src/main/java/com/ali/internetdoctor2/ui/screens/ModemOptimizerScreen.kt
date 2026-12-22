@@ -4,18 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,25 +19,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.ui.theme.*
+import com.ali.internetdoctor2.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
-// ✅ ✅ ✅ enum بیرون از Composable تعریف شده
-enum class MessageType {
-    SUCCESS, ERROR, INFO, WARNING
-}
+enum class MessageType { SUCCESS, ERROR, INFO, WARNING }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModemOptimizerScreen(navController: NavController) {
+fun ModemOptimizerScreen(navController: NavController, viewModel: MainViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
-    var modemIp by remember { mutableStateOf("192.168.1.1") }
-    var username by remember { mutableStateOf("admin") }
-    var password by remember { mutableStateOf("admin") }
-    var selectedBrand by remember { mutableStateOf<String?>(null) }
+    val savedConfig by viewModel.modemConfig.collectAsState()
+    
+    // ✅ ✅ ✅ مقداردهی اولیه از تنظیمات ذخیره شده
+    var modemIp by remember { mutableStateOf(savedConfig?.ipAddress ?: "192.168.1.1") }
+    var username by remember { mutableStateOf(savedConfig?.username ?: "admin") }
+    var password by remember { mutableStateOf(savedConfig?.password ?: "admin") }
+    var selectedBrand by remember { mutableStateOf<String?>(savedConfig?.brand ?: "Tenda") }
     var isConnecting by remember { mutableStateOf(false) }
-    var isConnected by remember { mutableStateOf(false) }
+    var isConnected by remember { mutableStateOf(savedConfig != null) }
     var isOptimizing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageType by remember { mutableStateOf(MessageType.INFO) }
@@ -79,29 +71,19 @@ fun ModemOptimizerScreen(navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // هدر
             AnimatedCard(index = 0) {
                 GradientCard(
                     gradient = AppGradients.PurpleGradient,
                     modifier = Modifier.fillMaxWidth(),
                     elevation = 12.dp
                 ) {
-                    Text(
-                        "🔧 بهینه‌سازی مودم",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("🔧 بهینه‌سازی مودم", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "مودم خود را انتخاب کرده و IP را وارد کنید",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 13.sp
-                    )
+                    Text("مودم خود را انتخاب کرده و IP را وارد کنید", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                 }
             }
 
-            // انتخاب برند مودم
+            // انتخاب برند
             AnimatedCard(index = 1) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -110,7 +92,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Wifi, null, tint = AppColors.Primary, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.Router, null, tint = AppColors.Primary, modifier = Modifier.size(28.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("📡 برند مودم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
@@ -127,9 +109,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                         
                         brands.forEach { brand ->
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(
@@ -179,13 +159,24 @@ fun ModemOptimizerScreen(navController: NavController) {
                         Spacer(Modifier.height(12.dp))
                         
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // ✅ ✅ ✅ دکمه ذخیره - حالا viewModel.setModemConfig را صدا می‌زند
                             Button(
                                 onClick = {
-                                    scope.launch {
-                                        isConnected = true
-                                        message = "✅ تنظیمات ذخیره شد"
-                                        messageType = MessageType.SUCCESS
+                                    if (selectedBrand == null || modemIp.isEmpty()) {
+                                        message = "⚠️ برند و IP را وارد کنید"
+                                        messageType = MessageType.WARNING
+                                        return@Button
                                     }
+                                    // ✅ ✅ ✅ ذخیره واقعی در ViewModel و DataStore
+                                    viewModel.setModemConfig(
+                                        brand = selectedBrand!!,
+                                        username = username,
+                                        password = password,
+                                        ip = modemIp
+                                    )
+                                    isConnected = true
+                                    message = "✅ تنظیمات ذخیره شد و در حافظه ثبت شد"
+                                    messageType = MessageType.SUCCESS
                                 },
                                 modifier = Modifier.weight(1f),
                                 shape = AppShapes.ButtonShape,
@@ -213,7 +204,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه اتصال
+            // اتصال به مودم
             AnimatedCard(index = 3) {
                 Button(
                     onClick = {
@@ -229,22 +220,25 @@ fun ModemOptimizerScreen(navController: NavController) {
                                 val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                                 conn.connectTimeout = 5000
                                 conn.readTimeout = 5000
+                                conn.setRequestProperty("Authorization", "Basic " + android.util.Base64.encodeToString("$username:$password".toByteArray(), android.util.Base64.NO_WRAP))
                                 
                                 val responseCode = conn.responseCode
                                 conn.disconnect()
                                 
                                 if (responseCode in 200..499) {
+                                    // ✅ ✅ ✅ ذخیره در ViewModel بعد از اتصال موفق
+                                    viewModel.setModemConfig(selectedBrand!!, username, password, modemIp)
                                     isConnected = true
                                     message = "✅ با موفقیت به مودم $selectedBrand متصل شد\nIP: $modemIp"
                                     messageType = MessageType.SUCCESS
                                 } else {
                                     isConnected = false
-                                    message = "❌ اتصال ناموفق - کد پاسخ: $responseCode\n\n💡 راه‌حل:\n• IP مودم را چک کنید\n• به WiFi مودم وصل شوید\n• VPN را خاموش کنید"
+                                    message = "❌ اتصال ناموفق - کد: $responseCode\n\n💡 رمز مودم را چک کنید"
                                     messageType = MessageType.ERROR
                                 }
                             } catch (e: Exception) {
                                 isConnected = false
-                                message = "❌ خطا در اتصال: ${e.message}\n\n💡 راه‌حل:\n• مطمئن شوید به WiFi مودم وصل هستید\n• IP مودم را از پشت دستگاه بخوانید\n• VPN را خاموش کنید"
+                                message = "❌ خطا: ${e.message}\n\n💡 به WiFi مودم وصل شوید"
                                 messageType = MessageType.ERROR
                             } finally {
                                 isConnecting = false
@@ -263,27 +257,19 @@ fun ModemOptimizerScreen(navController: NavController) {
                         Spacer(Modifier.width(10.dp))
                         Text("در حال اتصال...", color = Color.White)
                     } else {
-                        Icon(
-                            if (isConnected) Icons.Default.CheckCircle else Icons.Default.Wifi,
-                            null,
-                            tint = Color.White
-                        )
+                        Icon(if (isConnected) Icons.Default.CheckCircle else Icons.Default.Wifi, null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (isConnected) "✅ متصل است" else "اتصال به مودم",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text(if (isConnected) "✅ متصل است" else "اتصال به مودم", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // دکمه بهینه‌سازی سرعت
+            // بهینه‌سازی سرعت
             AnimatedCard(index = 4) {
                 Button(
                     onClick = {
                         if (!isConnected) {
-                            message = "⚠️ ابتدا باید به مودم متصل شوید"
+                            message = "⚠️ ابتدا متصل شوید"
                             messageType = MessageType.WARNING
                             return@Button
                         }
@@ -292,7 +278,6 @@ fun ModemOptimizerScreen(navController: NavController) {
                             try {
                                 val modemUrl = "http://$modemIp"
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(modemUrl))
-                                
                                 message = "✅ برای بهینه‌سازی:\n\n" +
                                     "1️⃣ وارد پنل مودم شوید (دکمه زیر)\n" +
                                     "2️⃣ به بخش Wireless/WiFi بروید\n" +
@@ -301,10 +286,9 @@ fun ModemOptimizerScreen(navController: NavController) {
                                     "5️⃣ Save کنید\n\n" +
                                     "🔧 پیشنهاد: کانال ${if (selectedBrand == "TP-Link") "6" else "11"} برای ${selectedBrand ?: "مودم شما"}"
                                 messageType = MessageType.SUCCESS
-                                
                                 context.startActivity(intent)
                             } catch (e: Exception) {
-                                message = "❌ خطا: ${e.message}\n\n💡 لطفاً به صورت دستی به $modemIp در مرورگر بروید"
+                                message = "❌ خطا: ${e.message}\n\n💡 به صورت دستی به $modemIp بروید"
                                 messageType = MessageType.ERROR
                             } finally {
                                 isOptimizing = false
@@ -328,12 +312,12 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه قطع سایر دستگاه‌ها
+            // قطع سایر دستگاه‌ها
             AnimatedCard(index = 5) {
                 Button(
                     onClick = {
                         if (!isConnected) {
-                            message = "⚠️ ابتدا باید به مودم متصل شوید"
+                            message = "⚠️ ابتدا متصل شوید"
                             messageType = MessageType.WARNING
                             return@Button
                         }
@@ -350,7 +334,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // دکمه باز کردن پنل مودم
+            // باز کردن پنل مودم
             AnimatedCard(index = 6) {
                 OutlinedButton(
                     onClick = {
@@ -373,7 +357,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                 }
             }
 
-            // نمایش پیام
+            // پیام
             message?.let { msg ->
                 AnimatedCard(index = 7) {
                     Card(
@@ -388,10 +372,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                             }
                         )
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
+                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
                             Icon(
                                 when (messageType) {
                                     MessageType.SUCCESS -> Icons.Default.CheckCircle
@@ -409,16 +390,7 @@ fun ModemOptimizerScreen(navController: NavController) {
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(
-                                msg,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = when (messageType) {
-                                    MessageType.SUCCESS -> AppColors.Success
-                                    MessageType.ERROR -> AppColors.Error
-                                    MessageType.WARNING -> Color(0xFF856404)
-                                    MessageType.INFO -> MaterialTheme.colorScheme.onSurface
-                                }
-                            )
+                            Text(msg, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -432,16 +404,12 @@ fun ModemOptimizerScreen(navController: NavController) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("💡", fontSize = 24.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("راهنما", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        }
+                        Text("💡 راهنما", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("• مودم» را بزنید IP اول «پیدا کردن", fontSize = 13.sp)
+                        Text("• اول «پیدا کردن IP مودم» را بزنید", fontSize = 13.sp)
                         Text("• اگر برند مشخص نیست، «سایر (عمومی)» را انتخاب کنید", fontSize = 13.sp)
                         Text("• رمز پیش‌فرض معمولاً admin/admin است", fontSize = 13.sp)
-                        Text("• برای Tenda، خودکار انتخاب می‌شود tendawifi.com", fontSize = 13.sp)
+                        Text("• برای Tenda، tendawifi.com برای خودکار انتخاب می‌شود", fontSize = 13.sp)
                     }
                 }
             }
