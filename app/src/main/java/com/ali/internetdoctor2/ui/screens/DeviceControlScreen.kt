@@ -27,7 +27,10 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
@@ -70,7 +73,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         
         if (isLocationGranted) {
-            // ✅ بعد از grant، دوباره MAC را تشخیص بده
             val mac = detectMyMac(context, devices)
             if (mac.isNotEmpty()) {
                 manualMac = mac
@@ -176,7 +178,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                         scanProgress = "در حال اسکن..."
                         scope.launch {
                             try {
-                                // ✅ ✅ ✅ اسکن با ARP table (روش اصلی)
                                 val scannedDevices = scanWithArpTable(context) { progress ->
                                     scanProgress = progress
                                 }
@@ -188,7 +189,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                                     scanProgress = "✅ ${scannedDevices.size} دستگاه پیدا شد"
                                 }
                                 
-                                // ✅ ✅ ✅ بعد از اسکن، MAC گوشی را پیدا کن
                                 if (myMacAddress.isEmpty() && scannedDevices.isNotEmpty()) {
                                     val detectedMac = detectMyMac(context, scannedDevices)
                                     if (detectedMac.isNotEmpty()) {
@@ -460,20 +460,17 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                         onClick = {
                             autoDetectMessage = "⏳ در حال شناسایی..."
                             
-                            // بررسی دسترسی Location
                             val hasPermission = ContextCompat.checkSelfPermission(
                                 context, Manifest.permission.ACCESS_FINE_LOCATION
                             ) == PackageManager.PERMISSION_GRANTED
                             
                             if (!hasPermission) {
-                                // درخواست دسترسی
                                 locationPermissionLauncher.launch(arrayOf(
                                     Manifest.permission.ACCESS_FINE_LOCATION,
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 ))
                                 autoDetectMessage = "⏳ در حال درخواست دسترسی..."
                             } else {
-                                // تشخیص MAC
                                 val mac = detectMyMac(context, devices)
                                 if (mac.isNotEmpty()) {
                                     manualMac = mac
@@ -505,7 +502,6 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
                     
                     Spacer(Modifier.height(12.dp))
                     
-                    // ✅ ✅ ✅ راهنمای دستی
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -580,7 +576,7 @@ fun DeviceControlScreen(viewModel: MainViewModel, navController: NavController) 
 private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String {
     val myIp = getMyWifiIp(context)
     
-    // ✅ روش ۱: تطبیق IP گوشی با لیست دستگاه‌ها (از ARP table)
+    // ✅ روش ۱: تطبیق IP گوشی با لیست دستگاه‌ها
     if (myIp.isNotEmpty() && devices.isNotEmpty()) {
         val myDevice = devices.firstOrNull { 
             it.ip == myIp && it.mac.isNotEmpty() && it.mac != "02:00:00:00:00:00" && it.mac != "00:00:00:00:00:00"
@@ -594,7 +590,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
-        reader.readLine() // header
+        reader.readLine()
         var line: String?
         while (reader.readLine().also { line = it } != null) {
             val parts = line!!.split("\\s+".toRegex())
@@ -611,7 +607,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         arpProcess.destroy()
     } catch (e: Exception) { }
     
-    // ✅ روش ۳: NetworkInterface (برای wlan0)
+    // ✅ روش ۳: NetworkInterface
     try {
         val interfaces = NetworkInterface.getNetworkInterfaces()
         for (intf in interfaces) {
@@ -627,7 +623,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
         }
     } catch (e: Exception) { }
     
-    // ✅ روش ۴: WifiManager (نیاز به دسترسی Location در Android 10+)
+    // ✅ روش ۴: WifiManager
     try {
         val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
         @Suppress("DEPRECATION")
@@ -640,7 +636,7 @@ private fun detectMyMac(context: Context, devices: List<NetworkDevice>): String 
     return ""
 }
 
-// ✅ ✅ ✅ اسکن با ARP table (روش اصلی - بدون نیاز به ping)
+// ✅ ✅ ✅ اسکن با ARP table
 private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> Unit): List<NetworkDevice> = withContext(Dispatchers.IO) {
     val devices = mutableListOf<NetworkDevice>()
     val myIp = getMyWifiIp(context)
@@ -652,11 +648,10 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
     
     onProgress("📋 خواندن ARP table...")
     
-    // ✅ ✅ ✅ روش اصلی: خواندن ARP table
     try {
         val arpProcess = Runtime.getRuntime().exec("cat /proc/net/arp")
         val reader = BufferedReader(InputStreamReader(arpProcess.inputStream))
-        reader.readLine() // header
+        reader.readLine()
         var line: String?
         while (reader.readLine().also { line = it } != null) {
             val parts = line!!.split("\\s+".toRegex())
@@ -664,7 +659,6 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
                 val ip = parts[0]
                 val mac = parts[3]
                 val flags = parts.getOrNull(2) ?: ""
-                // flags: 0x2 = complete, 0x6 = complete
                 val isComplete = flags.contains("0x2") || flags.contains("0x6")
                 
                 if (ip != myIp && mac != "00:00:00:00:00:00" && isComplete) {
@@ -683,15 +677,17 @@ private suspend fun scanWithArpTable(context: Context, onProgress: (String) -> U
         onProgress("❌ خطا در خواندن ARP: ${e.message}")
     }
     
-    // ✅ ✅ ✅ روش تکمیلی: ping sweep برای دستگاه‌های جدید
+    // ✅ ✅ ✅ ping sweep تکمیلی
     if (devices.size < 3) {
         onProgress("🔍 اسکن IP ها (ping sweep)...")
         val subnet = myIp.substringBeforeLast(".")
+        val existingIps = devices.map { it.ip }.toSet()
+        val coroutineScope = CoroutineScope(Dispatchers.IO)
         
         val pingResults = (1..254).map { i ->
-            kotlinx.coroutines.async(Dispatchers.IO) {
+            coroutineScope.async {
                 val ip = "$subnet.$i"
-                if (ip != myIp && ip !in devices.map { it.ip }.toSet()) {
+                if (ip != myIp && ip !in existingIps) {
                     try {
                         val reachable = InetAddress.getByName(ip).isReachable(800)
                         if (reachable) NetworkDevice(ip = ip, mac = "", name = resolveHostName(ip), isAlive = true) 
