@@ -16,10 +16,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.MitmTester
 import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MitmTestScreen(navController: NavController) {
+    val scope = rememberCoroutineScope()  // ✅ ✅ ✅ اضافه شد
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.MitmResult?>(null) }
     val tester = remember { MitmTester() }
@@ -67,7 +69,7 @@ fun MitmTestScreen(navController: NavController) {
                     onClick = {
                         isTesting = true
                         result = null
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        scope.launch {  // ✅ ✅ ✅ اصلاح شد
                             result = tester.testMitm()
                             isTesting = false
                         }
@@ -157,5 +159,16 @@ fun MitmTestScreen(navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
