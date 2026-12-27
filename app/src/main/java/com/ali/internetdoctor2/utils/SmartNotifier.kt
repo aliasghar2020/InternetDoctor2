@@ -30,7 +30,7 @@ object SmartNotifier {
                 description = "اعلان در صورت افت کیفیت اینترنت"
                 enableLights(true)
                 enableVibration(true)
-                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), null)
             }
             manager.createNotificationChannel(qualityChannel)
 
