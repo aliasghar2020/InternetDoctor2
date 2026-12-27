@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.achDataStore by preferencesDataStore(name = "achievements_prefs")
 
@@ -39,13 +40,15 @@ object AchievementManager {
         Achievement("device_controller", "کنترل‌گر", "دستگاه‌های دیگر را قطع کردید", "🚫", false)
     )
 
-    // ✅ ✅ ✅ خواندن achievements با وضعیت unlock
+    // ✅ ✅ ✅ اصلاح: import map و first + JSONArray با String
     suspend fun getAchievements(context: Context): List<Achievement> {
         val unlockedIds = try {
-            val json = context.achDataStore.data.map { prefs ->
-                prefs[KEY_UNLOCKED] ?: "[]"
-            }.let { flow -> kotlinx.coroutines.flow.first(flow) }
+            // ✅ ✅ ✅ import kotlinx.coroutines.flow.map و first
+            val json: String = context.achDataStore.data
+                .map { prefs -> prefs[KEY_UNLOCKED] ?: "[]" }
+                .first()
             
+            // ✅ ✅ ✅ JSONArray با String constructor
             val list = org.json.JSONArray(json)
             val result = mutableListOf<String>()
             for (i in 0 until list.length()) {
@@ -61,17 +64,16 @@ object AchievementManager {
         }
     }
 
-    // ✅ ✅ ✅ unlock کردن یک achievement
     suspend fun unlock(context: Context, achievementId: String): Achievement? {
         val current = getAchievements(context)
         val achievement = current.find { it.id == achievementId } ?: return null
 
-        if (achievement.unlocked) return null  // قبلاً unlock شده
+        if (achievement.unlocked) return null
 
         val unlockedIds = current.filter { it.unlocked }.map { it.id }.toMutableList()
         unlockedIds.add(achievementId)
 
-        val json = org.json.JSONArray(unlockedIds).toString()
+        val json = org.json.JSONArray(unlockedIds as Collection<*>).toString()
         context.achDataStore.edit { prefs ->
             prefs[KEY_UNLOCKED] = json
         }
@@ -79,7 +81,6 @@ object AchievementManager {
         return achievement.copy(unlocked = true, unlockDate = System.currentTimeMillis())
     }
 
-    // ✅ ✅ ✅ بررسی achievements بر اساس نتیجه تست
     suspend fun checkTestAchievements(
         context: Context,
         pingMs: Long,
@@ -88,38 +89,20 @@ object AchievementManager {
     ): List<Achievement> {
         val unlocked = mutableListOf<Achievement>()
 
-        if (totalTests >= 1) {
-            unlock(context, "first_test")?.let { unlocked.add(it) }
-        }
-        if (totalTests >= 10) {
-            unlock(context, "ten_tests")?.let { unlocked.add(it) }
-        }
-        if (totalTests >= 50) {
-            unlock(context, "fifty_tests")?.let { unlocked.add(it) }
-        }
-        if (totalTests >= 100) {
-            unlock(context, "hundred_tests")?.let { unlocked.add(it) }
-        }
-        if (downloadMbps >= 50) {
-            unlock(context, "speed_demon")?.let { unlocked.add(it) }
-        }
-        if (pingMs in 1..20) {
-            unlock(context, "low_ping")?.let { unlocked.add(it) }
-        }
+        if (totalTests >= 1) unlock(context, "first_test")?.let { unlocked.add(it) }
+        if (totalTests >= 10) unlock(context, "ten_tests")?.let { unlocked.add(it) }
+        if (totalTests >= 50) unlock(context, "fifty_tests")?.let { unlocked.add(it) }
+        if (totalTests >= 100) unlock(context, "hundred_tests")?.let { unlocked.add(it) }
+        if (downloadMbps >= 50) unlock(context, "speed_demon")?.let { unlocked.add(it) }
+        if (pingMs in 1..20) unlock(context, "low_ping")?.let { unlocked.add(it) }
 
-        // ✅ achievements زمانی
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        if (hour in 2..4) {
-            unlock(context, "night_owl")?.let { unlocked.add(it) }
-        }
-        if (hour in 5..6) {
-            unlock(context, "early_bird")?.let { unlocked.add(it) }
-        }
+        if (hour in 2..4) unlock(context, "night_owl")?.let { unlocked.add(it) }
+        if (hour in 5..6) unlock(context, "early_bird")?.let { unlocked.add(it) }
 
         return unlocked
     }
 
-    // ✅ ✅ ✅ محاسبه درصد پیشرفت
     suspend fun getProgressPercentage(context: Context): Int {
         val achievements = getAchievements(context)
         val unlockedCount = achievements.count { it.unlocked }
