@@ -329,8 +329,36 @@ fun MainScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // مقایسه قبل و بعد
+            // ✅ ✅ ✅ داشبورد آمار
             AnimatedCard(index = 18) {
+                Button(
+                    onClick = { navController.navigate("dashboard") },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3F51B5))
+                ) {
+                    Icon(Icons.Default.Insights, null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("📊 داشبورد آمار", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // ✅ ✅ ✅ دستاوردها
+            AnimatedCard(index = 19) {
+                Button(
+                    onClick = { navController.navigate("achievements") },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9800))
+                ) {
+                    Icon(Icons.Default.EmojiEvents, null, tint = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("🏆 دستاوردها", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // مقایسه قبل و بعد
+            AnimatedCard(index = 20) {
                 Button(
                     onClick = { navController.navigate("before_after") },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
