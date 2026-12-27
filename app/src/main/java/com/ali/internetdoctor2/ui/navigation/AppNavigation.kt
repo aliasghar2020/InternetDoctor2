@@ -114,7 +114,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             GamerScreen(navController = navController)
         }
 
-        // ✅ بهینه‌ساز مودم (با viewModel)
+        // بهینه‌ساز مودم
         composable(
             "modem_optimizer",
             enterTransition = { slideInHorizontally { it } },
@@ -195,7 +195,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             DnsChangerScreen(navController = navController)
         }
 
-        // ✅ اسکن کانال WiFi (با viewModel)
+        // اسکن کانال WiFi
         composable(
             "wifi_scanner",
             enterTransition = { slideInHorizontally { it } },
@@ -229,6 +229,51 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             exitTransition = { slideOutHorizontally { -it } }
         ) {
             BeforeAfterTestScreen(viewModel = viewModel, navController = navController)
+        }
+
+        // ✅ تست Throttling
+        composable(
+            "throttling_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ThrottlingTestScreen(navController = navController)
+        }
+
+        // ✅ Traceroute
+        composable(
+            "traceroute",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            TracerouteScreen(navController = navController)
+        }
+
+        // ✅ تست VoIP
+        composable(
+            "voip_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            VoipTestScreen(navController = navController)
+        }
+
+        // ✅ تست Streaming
+        composable(
+            "streaming_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            StreamingTestScreen(navController = navController)
+        }
+
+        // ✅ تست MITM
+        composable(
+            "mitm_test",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            MitmTestScreen(navController = navController)
         }
     }
 }
