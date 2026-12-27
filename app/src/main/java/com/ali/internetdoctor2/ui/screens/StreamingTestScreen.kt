@@ -16,10 +16,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.StreamingTester
 import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StreamingTestScreen(navController: NavController) {
+    val scope = rememberCoroutineScope()  // ✅ ✅ ✅ اضافه شد
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.StreamingResult?>(null) }
     val tester = remember { StreamingTester() }
@@ -67,7 +69,7 @@ fun StreamingTestScreen(navController: NavController) {
                     onClick = {
                         isTesting = true
                         result = null
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        scope.launch {  // ✅ ✅ ✅ اصلاح شد
                             result = tester.testStreamingQuality()
                             isTesting = false
                         }
