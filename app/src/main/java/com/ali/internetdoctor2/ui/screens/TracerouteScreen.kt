@@ -16,10 +16,12 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.Traceroute
 import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TracerouteScreen(navController: NavController) {
+    val scope = rememberCoroutineScope()
     var targetHost by remember { mutableStateOf("google.com") }
     var isTracing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.TracerouteResult?>(null) }
@@ -82,7 +84,7 @@ fun TracerouteScreen(navController: NavController) {
                             onClick = {
                                 isTracing = true
                                 result = null
-                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                scope.launch {
                                     result = traceroute.trace(targetHost)
                                     isTracing = false
                                 }
