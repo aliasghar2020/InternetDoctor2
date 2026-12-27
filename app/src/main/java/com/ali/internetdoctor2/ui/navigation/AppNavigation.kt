@@ -20,9 +20,9 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main") {
-        // صفحه اصلی
+        // ✅ صفحه اصلی با Bottom Navigation
         composable("main", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
-            MainScreen(viewModel = viewModel, navController = navController)
+            MainTabScreen(viewModel = viewModel, navController = navController)
         }
 
         // نتایج آنالیز
@@ -231,7 +231,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             BeforeAfterTestScreen(viewModel = viewModel, navController = navController)
         }
 
-        // ✅ تست Throttling
+        // تست Throttling
         composable(
             "throttling_test",
             enterTransition = { slideInHorizontally { it } },
@@ -240,7 +240,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             ThrottlingTestScreen(navController = navController)
         }
 
-        // ✅ Traceroute
+        // Traceroute
         composable(
             "traceroute",
             enterTransition = { slideInHorizontally { it } },
@@ -249,7 +249,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             TracerouteScreen(navController = navController)
         }
 
-        // ✅ تست VoIP
+        // تست VoIP
         composable(
             "voip_test",
             enterTransition = { slideInHorizontally { it } },
@@ -258,7 +258,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             VoipTestScreen(navController = navController)
         }
 
-        // ✅ تست Streaming
+        // تست Streaming
         composable(
             "streaming_test",
             enterTransition = { slideInHorizontally { it } },
@@ -267,7 +267,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             StreamingTestScreen(navController = navController)
         }
 
-        // ✅ تست MITM
+        // تست MITM
         composable(
             "mitm_test",
             enterTransition = { slideInHorizontally { it } },
@@ -276,7 +276,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             MitmTestScreen(navController = navController)
         }
 
-        // ✅ ✅ ✅ داشبورد آمار
+        // داشبورد آمار
         composable(
             "dashboard",
             enterTransition = { slideInHorizontally { it } },
@@ -285,7 +285,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             DashboardScreen(viewModel = viewModel, navController = navController)
         }
 
-        // ✅ ✅ ✅ دستاوردها
+        // دستاوردها
         composable(
             "achievements",
             enterTransition = { slideInHorizontally { it } },
