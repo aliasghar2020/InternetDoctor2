@@ -17,10 +17,12 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.VoipTester
 import com.ali.internetdoctor2.network.VoipQuality
 import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoipTestScreen(navController: NavController) {
+    val scope = rememberCoroutineScope()
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.VoipResult?>(null) }
     val tester = remember { VoipTester() }
@@ -68,7 +70,7 @@ fun VoipTestScreen(navController: NavController) {
                     onClick = {
                         isTesting = true
                         result = null
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        scope.launch {
                             result = tester.testVoipQuality()
                             isTesting = false
                         }
