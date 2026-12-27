@@ -118,10 +118,12 @@ fun ThrottlingTestScreen(navController: NavController) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("📊 سرعت‌های اندازه‌گیری شده", fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            InfoRow("فایل کوچک (500KB)", "${String.format("%.2f", res.smallFileSpeed)} Mbps")
-                            InfoRow("فایل متوسط (5MB)", "${String.format("%.2f", res.mediumFileSpeed)} Mbps")
-                            InfoRow("فایل بزرگ (20MB)", "${String.format("%.2f", res.largeFileSpeed)} Mbps")
-                            InfoRow("Streaming", "${String.format("%.2f", res.streamingSpeed)} Mbps")
+                            
+                            // ✅ ✅ ✅ به جای InfoRow، از Row+Text استفاده می‌کنیم
+                            SpeedRow("فایل کوچک (500KB)", "${String.format("%.2f", res.smallFileSpeed)} Mbps")
+                            SpeedRow("فایل متوسط (5MB)", "${String.format("%.2f", res.mediumFileSpeed)} Mbps")
+                            SpeedRow("فایل بزرگ (20MB)", "${String.format("%.2f", res.largeFileSpeed)} Mbps")
+                            SpeedRow("Streaming", "${String.format("%.2f", res.streamingSpeed)} Mbps")
                         }
                     }
                 }
@@ -146,8 +148,9 @@ fun ThrottlingTestScreen(navController: NavController) {
     }
 }
 
+// ✅ ✅ ✅ تابع محلی مخصوص این صفحه (private)
 @Composable
-fun InfoRow(label: String, value: String) {
+private fun SpeedRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
