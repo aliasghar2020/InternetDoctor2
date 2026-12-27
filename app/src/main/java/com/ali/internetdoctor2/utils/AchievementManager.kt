@@ -39,7 +39,7 @@ object AchievementManager {
         Achievement("device_controller", "کنترل‌گر", "دستگاه‌های دیگر را قطع کردید", "🚫", false)
     )
 
-    // ✅ خواندن achievements با وضعیت unlock
+    // ✅ ✅ ✅ خواندن achievements با وضعیت unlock
     suspend fun getAchievements(context: Context): List<Achievement> {
         val unlockedIds = try {
             val json = context.achDataStore.data.map { prefs ->
@@ -47,7 +47,11 @@ object AchievementManager {
             }.let { flow -> kotlinx.coroutines.flow.first(flow) }
             
             val list = org.json.JSONArray(json)
-            (0 until list.length()).map { list.getString(it) }
+            val result = mutableListOf<String>()
+            for (i in 0 until list.length()) {
+                result.add(list.getString(i))
+            }
+            result
         } catch (e: Exception) {
             emptyList()
         }
@@ -57,7 +61,7 @@ object AchievementManager {
         }
     }
 
-    // ✅ unlock کردن یک achievement
+    // ✅ ✅ ✅ unlock کردن یک achievement
     suspend fun unlock(context: Context, achievementId: String): Achievement? {
         val current = getAchievements(context)
         val achievement = current.find { it.id == achievementId } ?: return null
@@ -75,7 +79,7 @@ object AchievementManager {
         return achievement.copy(unlocked = true, unlockDate = System.currentTimeMillis())
     }
 
-    // ✅ بررسی achievements بر اساس نتیجه تست
+    // ✅ ✅ ✅ بررسی achievements بر اساس نتیجه تست
     suspend fun checkTestAchievements(
         context: Context,
         pingMs: Long,
@@ -115,10 +119,10 @@ object AchievementManager {
         return unlocked
     }
 
-    // ✅ محاسبه درصد پیشرفت
+    // ✅ ✅ ✅ محاسبه درصد پیشرفت
     suspend fun getProgressPercentage(context: Context): Int {
         val achievements = getAchievements(context)
         val unlockedCount = achievements.count { it.unlocked }
-        return (unlockedCount * 100) / achievements.size
+        return if (achievements.isNotEmpty()) (unlockedCount * 100) / achievements.size else 0
     }
 }
