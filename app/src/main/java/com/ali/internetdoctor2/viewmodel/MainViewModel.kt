@@ -9,6 +9,7 @@ import com.ali.internetdoctor2.data.DiagnosisResult
 import com.ali.internetdoctor2.data.HistoryItem
 import com.ali.internetdoctor2.data.HistoryRepository
 import com.ali.internetdoctor2.data.ModemDataStore
+import com.ali.internetdoctor2.data.StatsRepository
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.diagnosis.ProblemAnalyzer
 import com.ali.internetdoctor2.network.AdvancedNetworkInfo
@@ -26,8 +27,10 @@ import com.ali.internetdoctor2.network.NATType
 import com.ali.internetdoctor2.network.NetworkInfoProvider
 import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.NetworkMonitorService
+import com.ali.internetdoctor2.utils.AchievementManager
 import com.ali.internetdoctor2.utils.LanguageManager
 import com.ali.internetdoctor2.utils.PdfReportGenerator
+import com.ali.internetdoctor2.utils.SmartNotifier
 import com.ali.internetdoctor2.utils.ThemeManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,6 +130,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val ipInfoManager = IpInfoManager(application)
     private val app = application
 
+    // ✅ ✅ ✅ آمار و دستاوردها
+    private val statsRepository = StatsRepository(application)
+
     init {
         loadHistory()
         _language.value = LanguageManager.getLanguage(application)
@@ -156,6 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _diagnosisResult.value = result
                 _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
                 addToHistory(result)
+                recordDailyStats(result)  // ✅ ثبت آمار
             } catch (e: Exception) {
                 _diagnosisResult.value = DiagnosisResult(false, "خطا: ${e.message}", null, null)
             } finally {
@@ -183,6 +190,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     timestamp = result.timestamp
                 )
             )
+        }
+    }
+
+    // ✅ ✅ ✅ ثبت آمار روزانه + بررسی دستاوردها
+    private suspend fun recordDailyStats(result: DiagnosisResult) {
+        result.quality?.let { q ->
+            statsRepository.recordTest(
+                pingMs = q.pingMs,
+                downloadMbps = q.downloadSpeedMbps,
+                uploadMbps = q.uploadSpeedMbps,
+                packetLoss = q.packetLossPercent,
+                isHealthy = result.isHealthy
+            )
+
+            // بررسی دستاوردها
+            val weeklyStats = statsRepository.getWeeklyStats()
+            val newAchievements = AchievementManager.checkTestAchievements(
+                application, q.pingMs, q.downloadSpeedMbps, weeklyStats.totalTests
+            )
+
+            // اعلان دستاوردهای جدید
+            newAchievements.forEach { ach ->
+                SmartNotifier.notifyAchievement(
+                    application,
+                    ach.title,
+                    ach.description,
+                    ach.emoji
+                )
+            }
         }
     }
 
@@ -371,7 +407,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ✅ ✅ ✅ تابع بهبود یافته blockAllOtherDevices
     fun blockAllOtherDevices() {
         val config = _modemConfig.value ?: run {
             _controlMessage.value = "❌ مودم تنظیم نشده\n\n💡 به صفحه بهینه‌ساز مودم بروید"
@@ -471,4 +506,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setControlMessage(msg: String) {
         _controlMessage.value = msg
     }
+
+    // ✅ ✅ ✅ دسترسی به StatsRepository
+    fun getStatsRepository(): StatsRepository = statsRepository
 }
