@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MitmTestScreen(navController: NavController) {
-    val scope = rememberCoroutineScope()  // ✅ ✅ ✅ اضافه شد
+    val scope = rememberCoroutineScope()
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.MitmResult?>(null) }
     val tester = remember { MitmTester() }
@@ -69,7 +69,7 @@ fun MitmTestScreen(navController: NavController) {
                     onClick = {
                         isTesting = true
                         result = null
-                        scope.launch {  // ✅ ✅ ✅ اصلاح شد
+                        scope.launch {
                             result = tester.testMitm()
                             isTesting = false
                         }
@@ -116,10 +116,12 @@ fun MitmTestScreen(navController: NavController) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("🔐 اطلاعات گواهی", fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            InfoRow("معتبر", if (res.certificateValid) "✅ بله" else "❌ خیر")
-                            InfoRow("صادرکننده", res.certificateIssuer)
-                            InfoRow("انقضا", res.certificateExpiry)
-                            InfoRow("TLS Version", res.tlsVersion)
+                            
+                            // ✅ ✅ ✅ به جای InfoRow، از Row+Text استفاده می‌کنیم
+                            MitmInfoRow("معتبر", if (res.certificateValid) "✅ بله" else "❌ خیر")
+                            MitmInfoRow("صادرکننده", res.certificateIssuer)
+                            MitmInfoRow("انقضا", res.certificateExpiry)
+                            MitmInfoRow("TLS Version", res.tlsVersion)
                         }
                     }
                 }
@@ -162,8 +164,9 @@ fun MitmTestScreen(navController: NavController) {
     }
 }
 
+// ✅ ✅ ✅ تابع محلی مخصوص این صفحه (private)
 @Composable
-fun InfoRow(label: String, value: String) {
+private fun MitmInfoRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
