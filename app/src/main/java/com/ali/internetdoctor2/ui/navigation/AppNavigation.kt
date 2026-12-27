@@ -275,5 +275,23 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
         ) {
             MitmTestScreen(navController = navController)
         }
+
+        // ✅ ✅ ✅ داشبورد آمار
+        composable(
+            "dashboard",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            DashboardScreen(viewModel = viewModel, navController = navController)
+        }
+
+        // ✅ ✅ ✅ دستاوردها
+        composable(
+            "achievements",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            AchievementsScreen(navController = navController)
+        }
     }
 }
