@@ -15,12 +15,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.network.ThrottlingTester
-import com.ali.internetdoctor2.network.ThrottleType
 import com.ali.internetdoctor2.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThrottlingTestScreen(navController: NavController) {
+    val scope = rememberCoroutineScope()
     var isTesting by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<com.ali.internetdoctor2.network.ThrottlingResult?>(null) }
     val tester = remember { ThrottlingTester() }
@@ -68,7 +69,7 @@ fun ThrottlingTestScreen(navController: NavController) {
                     onClick = {
                         isTesting = true
                         result = null
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        scope.launch {
                             result = tester.testThrottling()
                             isTesting = false
                         }
@@ -142,5 +143,16 @@ fun ThrottlingTestScreen(navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
