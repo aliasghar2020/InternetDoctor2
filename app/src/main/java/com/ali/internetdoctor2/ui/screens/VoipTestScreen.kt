@@ -122,10 +122,36 @@ fun VoipTestScreen(navController: NavController) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text("📊 معیارها", fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            InfoRow("تأخیر (Latency)", "${res.latency}ms")
-                            InfoRow("جیتر (Jitter)", "${res.jitter}ms")
-                            InfoRow("افت بسته", "${String.format("%.1f", res.packetLoss)}%")
-                            InfoRow("Codec پیشنهادی", res.codec)
+                            
+                            // ✅ ✅ ✅ به جای InfoRow، از Row+Text استفاده می‌کنیم
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("تأخیر (Latency)", style = MaterialTheme.typography.bodyMedium)
+                                Text("${res.latency}ms", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("جیتر (Jitter)", style = MaterialTheme.typography.bodyMedium)
+                                Text("${res.jitter}ms", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("افت بسته", style = MaterialTheme.typography.bodyMedium)
+                                Text("${String.format("%.1f", res.packetLoss)}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Codec پیشنهادی", style = MaterialTheme.typography.bodyMedium)
+                                Text(res.codec, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
