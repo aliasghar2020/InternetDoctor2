@@ -2,93 +2,60 @@ package com.ali.internetdoctor2.network
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
 data class ThrottlingResult(
-    val smallFileSpeed: Double,      // Mbps - فایل کوچک (< 1MB)
-    val mediumFileSpeed: Double,     // Mbps - فایل متوسط (1-10MB)
-    val largeFileSpeed: Double,      // Mbps - فایل بزرگ (> 10MB)
-    val streamingSpeed: Double,      // Mbps - شبیه‌سازی streaming
-    val isThrottled: Boolean,        // آیا throttling تشخیص داده شد؟
-    val throttleType: ThrottleType,  // نوع throttling
-    val confidence: Int,             // اطمینان (0-100)
-    val details: String              // توضیحات
+    val smallFileSpeed: Double,
+    val mediumFileSpeed: Double,
+    val largeFileSpeed: Double,
+    val streamingSpeed: Double,
+    val isThrottled: Boolean,
+    val throttleType: ThrottleType,
+    val confidence: Int,
+    val details: String
 )
 
 enum class ThrottleType {
-    NONE,                    // بدون throttling
-    STREAMING,               // فقط streaming throttle می‌شود
-    LARGE_DOWNLOAD,          // دانلود بزرگ throttle می‌شود
-    P2P,                     // P2P throttle می‌شود
-    TIME_BASED,              // در ساعات شلوغ throttle می‌شود
-    UNKNOWN                  // نامشخص
+    NONE, STREAMING, LARGE_DOWNLOAD, P2P, TIME_BASED, UNKNOWN
 }
+
+// ✅ ✅ ✅ data class به جای nested Pair
+data class ThrottleAnalysis(
+    val isThrottled: Boolean,
+    val throttleType: ThrottleType,
+    val confidence: Int,
+    val details: String
+)
 
 class ThrottlingTester {
 
     suspend fun testThrottling(): ThrottlingResult = withContext(Dispatchers.IO) {
         try {
-            // ✅ تست ۱: فایل کوچک (باید سریع باشد)
-            val smallSpeed = testDownloadSpeed(
-                "https://speed.hetzner.de/100MB.bin",
-                maxBytes = 500_000,  // 500KB
-                timeout = 10000
-            )
-
-            // ✅ تست ۲: فایل متوسط
-            val mediumSpeed = testDownloadSpeed(
-                "https://speed.hetzner.de/100MB.bin",
-                maxBytes = 5_000_000,  // 5MB
-                timeout = 15000
-            )
-
-            // ✅ تست ۳: فایل بزرگ
-            val largeSpeed = testDownloadSpeed(
-                "https://speed.hetzner.de/100MB.bin",
-                maxBytes = 20_000_000,  // 20MB
-                timeout = 20000
-            )
-
-            // ✅ تست ۴: شبیه‌سازی streaming (چند اتصال کوچک)
+            val smallSpeed = testDownloadSpeed("https://speed.hetzner.de/100MB.bin", 500_000, 10000)
+            val mediumSpeed = testDownloadSpeed("https://speed.hetzner.de/100MB.bin", 5_000_000, 15000)
+            val largeSpeed = testDownloadSpeed("https://speed.hetzner.de/100MB.bin", 20_000_000, 20000)
             val streamingSpeed = testStreamingSimulation()
 
-            // ✅ تشخیص throttling
-            val (isThrottled, throttleType, confidence, details) = analyzeResults(
-                smallSpeed, mediumSpeed, largeSpeed, streamingSpeed
-            )
+            // ✅ ✅ ✅ استفاده از data class به جای nested Pair
+            val analysis = analyzeResults(smallSpeed, mediumSpeed, largeSpeed, streamingSpeed)
 
             ThrottlingResult(
                 smallFileSpeed = smallSpeed,
                 mediumFileSpeed = mediumSpeed,
                 largeFileSpeed = largeSpeed,
                 streamingSpeed = streamingSpeed,
-                isThrottled = isThrottled,
-                throttleType = throttleType,
-                confidence = confidence,
-                details = details
+                isThrottled = analysis.isThrottled,
+                throttleType = analysis.throttleType,
+                confidence = analysis.confidence,
+                details = analysis.details
             )
         } catch (e: Exception) {
-            ThrottlingResult(
-                smallFileSpeed = 0.0,
-                mediumFileSpeed = 0.0,
-                largeFileSpeed = 0.0,
-                streamingSpeed = 0.0,
-                isThrottled = false,
-                throttleType = ThrottleType.UNKNOWN,
-                confidence = 0,
-                details = "❌ خطا در تست: ${e.message}"
-            )
+            ThrottlingResult(0.0, 0.0, 0.0, 0.0, false, ThrottleType.UNKNOWN, 0, "❌ خطا: ${e.message}")
         }
     }
 
-    private suspend fun testDownloadSpeed(
-        url: String,
-        maxBytes: Long,
-        timeout: Int
-    ): Double = withContext(Dispatchers.IO) {
+    private suspend fun testDownloadSpeed(url: String, maxBytes: Long, timeout: Int): Double = withContext(Dispatchers.IO) {
         try {
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = timeout
@@ -113,19 +80,12 @@ class ThrottlingTester {
             connection.disconnect()
 
             val duration = (System.currentTimeMillis() - startTime) / 1000.0
-            if (duration > 0 && totalBytes > 0) {
-                (totalBytes * 8.0) / (duration * 1_000_000)
-            } else {
-                0.0
-            }
-        } catch (e: Exception) {
-            0.0
-        }
+            if (duration > 0 && totalBytes > 0) (totalBytes * 8.0) / (duration * 1_000_000) else 0.0
+        } catch (e: Exception) { 0.0 }
     }
 
     private suspend fun testStreamingSimulation(): Double = withContext(Dispatchers.IO) {
         try {
-            // شبیه‌سازی streaming با چند اتصال کوچک متوالی
             val urls = listOf(
                 "https://speed.hetzner.de/100MB.bin",
                 "https://speed.hetzner.de/100MB.bin",
@@ -150,7 +110,7 @@ class ThrottlingTester {
 
                 while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                     chunkBytes += bytesRead
-                    if (chunkBytes >= 200_000) break  // 200KB هر chunk
+                    if (chunkBytes >= 200_000) break
                 }
 
                 val duration = (System.currentTimeMillis() - startTime) / 1000.0
@@ -160,29 +120,19 @@ class ThrottlingTester {
                 inputStream.close()
                 connection.disconnect()
 
-                if (duration > 0) {
-                    kotlinx.coroutines.delay(100)  // فاصله بین chunk ها
-                }
+                if (duration > 0) kotlinx.coroutines.delay(100)
             }
 
-            if (totalTime > 0 && totalBytes > 0) {
-                (totalBytes * 8.0) / (totalTime * 1_000_000)
-            } else {
-                0.0
-            }
-        } catch (e: Exception) {
-            0.0
-        }
+            if (totalTime > 0 && totalBytes > 0) (totalBytes * 8.0) / (totalTime * 1_000_000) else 0.0
+        } catch (e: Exception) { 0.0 }
     }
 
+    // ✅ ✅ ✅ برگرداندن data class به جای nested Pair
     private fun analyzeResults(
-        small: Double,
-        medium: Double,
-        large: Double,
-        streaming: Double
-    ): Pair<Boolean, Pair<ThrottleType, Pair<Int, String>>> {
+        small: Double, medium: Double, large: Double, streaming: Double
+    ): ThrottleAnalysis {
         if (small == 0.0 || medium == 0.0 || large == 0.0) {
-            return false to (ThrottleType.UNKNOWN to (0 to "داده کافی نیست"))
+            return ThrottleAnalysis(false, ThrottleType.UNKNOWN, 0, "داده کافی نیست")
         }
 
         val details = StringBuilder()
@@ -193,36 +143,33 @@ class ThrottlingTester {
         details.appendLine("• Streaming: ${String.format("%.2f", streaming)} Mbps")
         details.appendLine()
 
-        // ✅ تشخیص Streaming Throttling
         if (streaming > 0 && small > 0) {
             val streamingRatio = streaming / small
             if (streamingRatio < 0.5) {
-                details.appendLine("⚠️ سرعت streaming ${String.format("%.0f", (1 - streamingRatio) * 100)}% کمتر از دانلود عادی است")
-                details.appendLine("💡 احتمالاً ISP شما streaming را throttle می‌کند")
-                return true to (ThrottleType.STREAMING to (85 to details.toString()))
+                details.appendLine("⚠️ سرعت streaming ${String.format("%.0f", (1 - streamingRatio) * 100)}% کمتر است")
+                details.appendLine("💡 احتمالاً ISP streaming را throttle می‌کند")
+                return ThrottleAnalysis(true, ThrottleType.STREAMING, 85, details.toString())
             }
         }
 
-        // ✅ تشخیص Large Download Throttling
         if (large > 0 && small > 0) {
             val largeRatio = large / small
             if (largeRatio < 0.6) {
-                details.appendLine("⚠️ سرعت دانلود بزرگ ${String.format("%.0f", (1 - largeRatio) * 100)}% کمتر از فایل کوچک است")
+                details.appendLine("⚠️ سرعت دانلود بزرگ ${String.format("%.0f", (1 - largeRatio) * 100)}% کمتر است")
                 details.appendLine("💡 ISP ممکن است دانلودهای بزرگ را محدود کند")
-                return true to (ThrottleType.LARGE_DOWNLOAD to (75 to details.toString()))
+                return ThrottleAnalysis(true, ThrottleType.LARGE_DOWNLOAD, 75, details.toString())
             }
         }
 
-        // ✅ تشخیص Medium Throttling
         if (medium > 0 && small > 0) {
             val mediumRatio = medium / small
             if (mediumRatio < 0.7) {
                 details.appendLine("⚠️ سرعت فایل متوسط کمی کمتر است")
-                return true to (ThrottleType.TIME_BASED to (60 to details.toString()))
+                return ThrottleAnalysis(true, ThrottleType.TIME_BASED, 60, details.toString())
             }
         }
 
         details.appendLine("✅ هیچ throttling قابل تشخیصی یافت نشد")
-        return false to (ThrottleType.NONE to (90 to details.toString()))
+        return ThrottleAnalysis(false, ThrottleType.NONE, 90, details.toString())
     }
 }
