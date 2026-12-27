@@ -194,6 +194,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ✅ ✅ ✅ ثبت آمار روزانه + بررسی دستاوردها
+    // ✅ ✅ ✅ اصلاح: application → getApplication()
     private suspend fun recordDailyStats(result: DiagnosisResult) {
         result.quality?.let { q ->
             statsRepository.recordTest(
@@ -207,13 +208,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // بررسی دستاوردها
             val weeklyStats = statsRepository.getWeeklyStats()
             val newAchievements = AchievementManager.checkTestAchievements(
-                application, q.pingMs, q.downloadSpeedMbps, weeklyStats.totalTests
+                getApplication(), q.pingMs, q.downloadSpeedMbps, weeklyStats.totalTests
             )
 
             // اعلان دستاوردهای جدید
             newAchievements.forEach { ach ->
                 SmartNotifier.notifyAchievement(
-                    application,
+                    getApplication(),
                     ach.title,
                     ach.description,
                     ach.emoji
