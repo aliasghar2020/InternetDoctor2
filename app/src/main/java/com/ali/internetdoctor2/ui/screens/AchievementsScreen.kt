@@ -141,7 +141,7 @@ fun AchievementCard(achievement: Achievement) {
         modifier = Modifier.fillMaxWidth(),
         shape = AppShapes.CardShape,
         colors = CardDefaults.cardColors(
-            // ✅ ✅ ✅ اصلاح: containerColor به جای containerContainer
+            // ✅ ✅ ✅ اصلاح: containerColor (نه containerContainer)
             containerColor = if (achievement.unlocked)
                 AppColors.Success.copy(alpha = 0.1f)
             else MaterialTheme.colorScheme.surfaceVariant
