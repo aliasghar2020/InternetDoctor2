@@ -27,7 +27,6 @@ object AutoTestManager {
                 prefs[KEY_INTERVAL] = intervalMinutes
             }
         }
-        // ✅ استفاده از AlarmManager (روش قبلی که کار می‌کرد)
         scheduleAutoTest(context, intervalMinutes)
     }
 
@@ -56,7 +55,6 @@ object AutoTestManager {
         }
     }
 
-    // ✅ ✅ ✅ زمان‌بندی با AlarmManager
     private fun scheduleAutoTest(context: Context, intervalMinutes: Int) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AutoTestReceiver::class.java)
@@ -89,7 +87,6 @@ object AutoTestManager {
         }
     }
 
-    // ✅ ✅ ✅ لغو زمان‌بندی
     private fun cancelAutoTest(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AutoTestReceiver::class.java)
