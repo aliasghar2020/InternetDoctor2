@@ -35,7 +35,6 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
     var isLoading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     
-    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
