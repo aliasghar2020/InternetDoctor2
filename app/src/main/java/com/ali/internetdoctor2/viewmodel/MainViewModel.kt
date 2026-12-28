@@ -25,6 +25,8 @@ import com.ali.internetdoctor2.network.ModemConfig
 import com.ali.internetdoctor2.network.ModemController
 import com.ali.internetdoctor2.network.NATType
 import com.ali.internetdoctor2.network.NetworkInfoProvider
+import com.ali.internetdoctor2.network.SpeedTestServer
+import com.ali.internetdoctor2.network.SpeedTestServers
 import com.ali.internetdoctor2.service.AutoTestManager
 import com.ali.internetdoctor2.service.NetworkMonitorService
 import com.ali.internetdoctor2.utils.AchievementManager
@@ -42,8 +44,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _diagnosisResult = MutableStateFlow<DiagnosisResult?>(null)
     val diagnosisResult: StateFlow<DiagnosisResult?> = _diagnosisResult
 
-    private val _selectedServer = MutableStateFlow(TestServer.GOOGLE_DNS)
-    val selectedServer: StateFlow<TestServer> = _selectedServer
+    // ✅ ✅ ✅ تغییر نوع به SpeedTestServer
+    private val _selectedServer = MutableStateFlow(SpeedTestServers.defaultServer)
+    val selectedServer: StateFlow<SpeedTestServer> = _selectedServer
 
     private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
     val history: StateFlow<List<HistoryItem>> = _history
@@ -130,7 +133,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val ipInfoManager = IpInfoManager(application)
     private val app = application
 
-    // ✅ ✅ ✅ آمار و دستاوردها
     private val statsRepository = StatsRepository(application)
 
     init {
@@ -158,11 +160,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
-                val result = analyzer.analyzeNetwork(_selectedServer.value)
+                val result = analyzer.analyzeNetwork(TestServer.GOOGLE_DNS)
                 _diagnosisResult.value = result
                 _mobileNetworkInfo.value = networkInfoProvider.getMobileNetworkInfo()
                 addToHistory(result)
-                recordDailyStats(result)  // ✅ ثبت آمار
+                recordDailyStats(result)
             } catch (e: Exception) {
                 _diagnosisResult.value = DiagnosisResult(false, "خطا: ${e.message}", null, null)
             } finally {
@@ -171,7 +173,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectServer(server: TestServer) {
+    // ✅ ✅ ✅ تغییر نوع پارامتر به SpeedTestServer
+    fun selectServer(server: SpeedTestServer) {
         _selectedServer.value = server
     }
 
@@ -193,8 +196,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ✅ ✅ ✅ ثبت آمار روزانه + بررسی دستاوردها
-    // ✅ ✅ ✅ اصلاح: application → getApplication()
     private suspend fun recordDailyStats(result: DiagnosisResult) {
         result.quality?.let { q ->
             statsRepository.recordTest(
@@ -205,13 +206,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isHealthy = result.isHealthy
             )
 
-            // بررسی دستاوردها
             val weeklyStats = statsRepository.getWeeklyStats()
             val newAchievements = AchievementManager.checkTestAchievements(
                 getApplication(), q.pingMs, q.downloadSpeedMbps, weeklyStats.totalTests
             )
 
-            // اعلان دستاوردهای جدید
             newAchievements.forEach { ach ->
                 SmartNotifier.notifyAchievement(
                     getApplication(),
@@ -414,29 +413,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val myMac = _myMacAddress.value
-        if (myMac.isEmpty()) {
+        if (myMac.isEmpty() || myMac == "02:00:00:00:00:00") {
             _controlMessage.value = "❌ MAC گوشی شناسایی نشده\n\n💡 دکمه «اسکن شبکه» را بزنید یا MAC را دستی وارد کنید"
             return
         }
+        
         viewModelScope.launch {
             _isScanning.value = true
-            _controlMessage.value = "⏳ در حال قطع دستگاه‌ها..."
+            _controlMessage.value = "⏳ در حال اتصال به مودم ${config.ipAddress}...\n🔑 MAC شما: $myMac"
+            
             try {
                 val connectResult = modemController.connect(config)
                 if (!connectResult.isSuccess) {
-                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}\n\n💡 راه‌حل:\n• رمز مودم را چک کنید\n• IP مودم را چک کنید\n• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید"
+                    _controlMessage.value = "❌ اتصال به مودم ناموفق:\n${connectResult.exceptionOrNull()?.message}\n\n" +
+                        "💡 راه‌حل:\n" +
+                        "• رمز مودم را چک کنید\n" +
+                        "• IP مودم را چک کنید\n" +
+                        "• از پنل مودم (دکمه پایین) استفاده کنید"
                     _isScanning.value = false
                     return@launch
                 }
+                
+                _controlMessage.value = "✅ اتصال برقرار شد\n⏳ در حال فعال‌سازی MAC Filtering..."
+                
                 val result = modemController.enableMacFiltering(config, myMac)
                 _controlMessage.value = if (result.isSuccess) {
                     _isBlocking.value = true
-                    "✅ ${result.getOrDefault("دستگاه‌های دیگر قطع شدند")}"
+                    "✅ ${result.getOrDefault("دستگاه‌های دیگر قطع شدند")}\n\n" +
+                    "🔒 فقط گوشی شما ($myMac) دسترسی دارد"
                 } else {
-                    "❌ ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}\n\n💡 راه‌حل جایگزین:\n• از پنل مودم استفاده کنید\n• به بخش MAC Filtering بروید\n• گوشی خود را در Whitelist قرار دهید"
+                    "❌ ${result.exceptionOrNull()?.message ?: "خطای نامشخص"}\n\n" +
+                    "💡 راه‌حل جایگزین:\n" +
+                    "• از پنل مودم استفاده کنید\n" +
+                    "• به بخش MAC Filtering بروید\n" +
+                    "• گوشی خود را در Whitelist قرار دهید\n\n" +
+                    "🌐 پنل مودم: http://${config.ipAddress}"
                 }
             } catch (e: Exception) {
-                _controlMessage.value = "❌ خطا: ${e.message}\n\n💡 راه‌حل جایگزین:\n• از پنل مودم (دکمه پایین صفحه اصلی) استفاده کنید\n• به بخش MAC Filtering بروید"
+                _controlMessage.value = "❌ خطا: ${e.message}\n\n" +
+                    "💡 راه‌حل جایگزین:\n" +
+                    "• از پنل مودم (دکمه پایین صفحه) استفاده کنید\n" +
+                    "• به بخش MAC Filtering بروید\n\n" +
+                    "🌐 پنل مودم: http://${config.ipAddress}"
             } finally {
                 _isScanning.value = false
             }
@@ -508,6 +526,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _controlMessage.value = msg
     }
 
-    // ✅ ✅ ✅ دسترسی به StatsRepository
     fun getStatsRepository(): StatsRepository = statsRepository
 }
