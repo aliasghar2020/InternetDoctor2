@@ -39,7 +39,6 @@ import kotlinx.coroutines.launch
 fun StatsTab(viewModel: MainViewModel, navController: NavController) {
     val scope = rememberCoroutineScope()
     
-    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
