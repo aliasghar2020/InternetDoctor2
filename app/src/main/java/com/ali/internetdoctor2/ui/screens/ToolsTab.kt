@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -40,7 +41,6 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // ✅ هدر
         GradientCard(
             gradient = AppGradients.PurpleGradient,
             modifier = Modifier
@@ -52,7 +52,7 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
                 Surface(
                     modifier = Modifier.size(56.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.25)
+                    color = Color.White.copy(alpha = 0.25f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -80,7 +80,6 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ بخش امنیت
         SectionHeader(title = "🛡️ امنیت", color = AppColors.Error)
         
         ToolCard(
@@ -99,7 +98,6 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
             onClick = { navController.navigate("mitm_test") }
         )
 
-        // ✅ بخش کیفیت
         SectionHeader(title = "📡 کیفیت", color = AppColors.Success)
         
         ToolCard(
@@ -126,7 +124,6 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
             onClick = { navController.navigate("streaming_test") }
         )
 
-        // ✅ بخش مودم
         SectionHeader(title = "📡 مودم", color = AppColors.Purple)
         
         ToolCard(
@@ -149,7 +146,6 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ هدر بخش
 @Composable
 fun SectionHeader(title: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,7 +164,6 @@ fun SectionHeader(title: String, color: Color) {
     }
 }
 
-// ✅ ✅ ✅ کارت ابزار - زیباتر با گرادیان
 @Composable
 fun ToolCard(
     icon: ImageVector,
@@ -202,7 +197,6 @@ fun ToolCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ✅ آیکون با گرادیان
             Surface(
                 modifier = Modifier.size(56.dp),
                 shape = RoundedCornerShape(16.dp),
