@@ -20,7 +20,7 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "main") {
-        // ✅ صفحه اصلی با Bottom Navigation
+        // صفحه اصلی با Bottom Navigation
         composable("main", enterTransition = { fadeIn() }, exitTransition = { fadeOut() }) {
             MainTabScreen(viewModel = viewModel, navController = navController)
         }
@@ -292,6 +292,15 @@ fun AppNavigation(viewModel: MainViewModel = viewModel()) {
             exitTransition = { slideOutHorizontally { -it } }
         ) {
             AchievementsScreen(navController = navController)
+        }
+
+        // ✅ ✅ ✅ انتخاب سرور تست
+        composable(
+            "server_selection",
+            enterTransition = { slideInHorizontally { it } },
+            exitTransition = { slideOutHorizontally { -it } }
+        ) {
+            ServerSelectionScreen(viewModel = viewModel, navController = navController)
         }
     }
 }
