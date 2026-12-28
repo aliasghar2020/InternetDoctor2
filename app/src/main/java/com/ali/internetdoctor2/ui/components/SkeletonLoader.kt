@@ -8,9 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -28,7 +29,8 @@ fun SkeletonBox(
     color: Color = Color(0xFFE2E8F0)
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "skeleton")
-    val shimmerOffset by infiniteTransition.animateFloat(
+    // ✅ ✅ ✅ تغییر: استفاده از = به جای by
+    val shimmerOffset = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1000f,
         animationSpec = infiniteRepeatable(
@@ -44,8 +46,8 @@ fun SkeletonBox(
             color.copy(alpha = 0.5f),
             color
         ),
-        start = Offset(shimmerOffset - 200f, shimmerOffset - 200f),
-        end = Offset(shimmerOffset, shimmerOffset)
+        start = Offset(shimmerOffset.value - 200f, shimmerOffset.value - 200f),
+        end = Offset(shimmerOffset.value, shimmerOffset.value)
     )
 
     Box(
@@ -105,7 +107,7 @@ fun SkeletonHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically  // ✅ ✅ ✅ حالا Alignment شناخته می‌شود
     ) {
         SkeletonCircle(size = 48.dp)
         Spacer(Modifier.width(12.dp))
