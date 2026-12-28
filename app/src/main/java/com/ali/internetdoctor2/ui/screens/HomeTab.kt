@@ -37,6 +37,7 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     val diagnosisResult by viewModel.diagnosisResult.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
+    val selectedServer by viewModel.selectedServer.collectAsState()  // ✅ ✅ ✅ اضافه شد
 
     Column(
         modifier = Modifier
@@ -48,7 +49,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     ) {
         Spacer(Modifier.height(4.dp))
 
-        // ✅ ✅ ✅ هدر تمیز و روشن (به جای بنفش تیره)
+        // ✅ ✅ ✅ هدر با نمایش سرور
         GradientCard(
             gradient = Brush.horizontalGradient(
                 listOf(Color(0xFF4F46E5), Color(0xFF0EA5E9))
@@ -58,48 +59,83 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 .padding(horizontal = 16.dp),
             elevation = 4.dp
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.20f)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier.size(52.dp),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.20f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Public,
+                                null,
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "دکتر اینترنت",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "تست سرعت و بهینه‌سازی شبکه",
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontSize = 13.sp
+                        )
+                    }
+                    IconButton(onClick = { navController.navigate("settings") }) {
                         Icon(
-                            Icons.Outlined.Public,
+                            Icons.Outlined.Settings,
                             null,
                             tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "دکتر اینترنت",
-                        color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "تست سرعت و بهینه‌سازی شبکه",
-                        color = Color.White.copy(alpha = 0.90f),
-                        fontSize = 13.sp
-                    )
-                }
-                IconButton(onClick = { navController.navigate("settings") }) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(26.dp)
-                    )
+                
+                // ✅ ✅ ✅ نمایش سرور فعلی + دکمه تغییر
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    onClick = { navController.navigate("server_selection") },
+                    modifier = Modifier.padding(top = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.20f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            selectedServer.flag,
+                            fontSize = 14.sp
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            selectedServer.nameFa,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // ✅ ✅ ✅ دکمه تست سرعت - تمیز بدون دایره پالس
+        // ✅ ✅ ✅ دکمه تست سرعت
         Surface(
             onClick = { viewModel.diagnoseNetwork() },
             modifier = Modifier
@@ -166,7 +202,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ کارت نتیجه تمیز (بدون حاشیه قهوه‌ای و overflow)
+        // ✅ ✅ ✅ کارت نتیجه
         diagnosisResult?.let { result ->
             val healthy = result.isHealthy
             val accent = if (healthy) AppColors.Success else AppColors.Error
@@ -225,7 +261,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ دسترسی سریع - گرید تمیز و خوانا
+        // ✅ ✅ ✅ دسترسی سریع
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -294,7 +330,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ کارت دسترسی سریع - مینیمال، بدون زیرتیتر بریده
 @Composable
 fun QuickTile(
     icon: ImageVector,
