@@ -1,74 +1,55 @@
 package com.ali.internetdoctor2.service
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+
+private val Context.autoTestDataStore by preferencesDataStore(name = "auto_test_prefs")
 
 object AutoTestManager {
 
-    private const val PREFS_NAME = "auto_test_prefs"
-    private const val KEY_ENABLED = "auto_test_enabled"
-    private const val KEY_INTERVAL = "auto_test_interval_minutes"
-    private const val REQUEST_CODE = 1001
+    private val KEY_ENABLED = booleanPreferencesKey("auto_test_enabled")
+    private val KEY_INTERVAL = intPreferencesKey("auto_test_interval")
 
     fun enableAutoTest(context: Context, intervalMinutes: Int = 30) {
-        savePreference(context, KEY_ENABLED, true)
-        savePreference(context, KEY_INTERVAL, intervalMinutes)
-        scheduleAlarm(context, intervalMinutes)
+        runBlocking {
+            context.autoTestDataStore.edit { prefs ->
+                prefs[KEY_ENABLED] = true
+                prefs[KEY_INTERVAL] = intervalMinutes
+            }
+        }
+        // ✅ ✅ ✅ استفاده از WorkManager به جای AlarmManager
+        AutoTestWorker.startAutoTest(context, intervalMinutes)
     }
 
     fun disableAutoTest(context: Context) {
-        savePreference(context, KEY_ENABLED, false)
-        cancelAlarm(context)
+        runBlocking {
+            context.autoTestDataStore.edit { prefs ->
+                prefs[KEY_ENABLED] = false
+            }
+        }
+        // ✅ ✅ ✅ توقف WorkManager
+        AutoTestWorker.stopAutoTest(context)
     }
 
     fun isAutoTestEnabled(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_ENABLED, false)
+        return runBlocking {
+            context.autoTestDataStore.data
+                .map { prefs -> prefs[KEY_ENABLED] ?: false }
+                .first()
+        }
     }
 
     fun getIntervalMinutes(context: Context): Int {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getInt(KEY_INTERVAL, 30)
-    }
-
-    private fun scheduleAlarm(context: Context, intervalMinutes: Int) {
-        cancelAlarm(context)
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AutoTestReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context, REQUEST_CODE, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val intervalMillis = intervalMinutes * 60 * 1000L
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            System.currentTimeMillis() + intervalMillis,
-            intervalMillis,
-            pendingIntent
-        )
-    }
-
-    private fun cancelAlarm(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AutoTestReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context, REQUEST_CODE, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pendingIntent)
-    }
-
-    private fun savePreference(context: Context, key: String, value: Any) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        with(prefs.edit()) {
-            when (value) {
-                is Boolean -> putBoolean(key, value)
-                is Int -> putInt(key, value)
-                is String -> putString(key, value)
-            }
-            apply()
+        return runBlocking {
+            context.autoTestDataStore.data
+                .map { prefs -> prefs[KEY_INTERVAL] ?: 30 }
+                .first()
         }
     }
 }
