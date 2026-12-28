@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.ui.components.GradientCard
+import com.ali.internetdoctor2.ui.components.SkeletonButton
+import com.ali.internetdoctor2.ui.components.SkeletonCard
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
@@ -37,7 +39,7 @@ import com.ali.internetdoctor2.viewmodel.MainViewModel
 fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     val diagnosisResult by viewModel.diagnosisResult.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
-    val selectedServer by viewModel.selectedServer.collectAsState()  // ✅ ✅ ✅ اضافه شد
+    val selectedServer by viewModel.selectedServer.collectAsState()
 
     Column(
         modifier = Modifier
@@ -49,7 +51,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     ) {
         Spacer(Modifier.height(4.dp))
 
-        // ✅ ✅ ✅ هدر با نمایش سرور
+        // ✅ ✅ ✅ هدر
         GradientCard(
             gradient = Brush.horizontalGradient(
                 listOf(Color(0xFF4F46E5), Color(0xFF0EA5E9))
@@ -100,7 +102,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                     }
                 }
                 
-                // ✅ ✅ ✅ نمایش سرور فعلی + دکمه تغییر
+                // ✅ نمایش سرور فعلی
                 Spacer(Modifier.height(12.dp))
                 Surface(
                     onClick = { navController.navigate("server_selection") },
@@ -112,10 +114,7 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            selectedServer.flag,
-                            fontSize = 14.sp
-                        )
+                        Text(selectedServer.flag, fontSize = 14.sp)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             selectedServer.nameFa,
@@ -135,42 +134,36 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ دکمه تست سرعت
-        Surface(
-            onClick = { viewModel.diagnoseNetwork() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(150.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, Color(0xFF4F46E5).copy(alpha = 0.10f))
-        ) {
-            Box(
+        // ✅ ✅ ✅ دکمه تست سرعت - با Skeleton هنگام تحلیل
+        if (isAnalyzing) {
+            SkeletonButton(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFFEEF2FF), Color(0xFFE0F2FE))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                height = 150.dp
+            )
+        } else {
+            Surface(
+                onClick = { viewModel.diagnoseNetwork() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(150.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, Color(0xFF4F46E5).copy(alpha = 0.10f))
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (isAnalyzing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(44.dp),
-                            color = AppColors.Primary,
-                            strokeWidth = 4.dp
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            "در حال تست...",
-                            color = AppColors.Primary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFEEF2FF), Color(0xFFE0F2FE))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             modifier = Modifier.size(64.dp),
                             shape = CircleShape,
@@ -202,61 +195,70 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ کارت نتیجه
-        diagnosisResult?.let { result ->
-            val healthy = result.isHealthy
-            val accent = if (healthy) AppColors.Success else AppColors.Error
-            val bg = if (healthy) Color(0xFFECFDF5) else Color(0xFFFEF2F2)
-
-            Surface(
-                onClick = { navController.navigate("result") },
+        // ✅ ✅ ✅ کارت نتیجه - با Skeleton هنگام تحلیل
+        if (isAnalyzing) {
+            SkeletonCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = bg,
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
-            ) {
-                Row(
+                height = 90.dp
+            )
+        } else {
+            diagnosisResult?.let { result ->
+                val healthy = result.isHealthy
+                val accent = if (healthy) AppColors.Success else AppColors.Error
+                val bg = if (healthy) Color(0xFFECFDF5) else Color(0xFFFEF2F2)
+
+                Surface(
+                    onClick = { navController.navigate("result") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = bg,
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
                 ) {
-                    Surface(
-                        modifier = Modifier.size(48.dp),
-                        shape = CircleShape,
-                        color = accent.copy(alpha = 0.15f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (healthy) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
-                                null,
-                                tint = accent,
-                                modifier = Modifier.size(28.dp)
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = CircleShape,
+                            color = accent.copy(alpha = 0.15f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (healthy) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber,
+                                    null,
+                                    tint = accent,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (healthy) "اینترنت شما سالم است" else "نیاز به بررسی دارد",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = accent
+                            )
+                            Text(
+                                "ضربه برای مشاهده جزئیات",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            if (healthy) "اینترنت شما سالم است" else "نیاز به بررسی دارد",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = accent
-                        )
-                        Text(
-                            "ضربه برای مشاهده جزئیات",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            Icons.Filled.ChevronRight,
+                            null,
+                            tint = accent.copy(alpha = 0.6f),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    Icon(
-                        Icons.Filled.ChevronRight,
-                        null,
-                        tint = accent.copy(alpha = 0.6f),
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
             }
         }
