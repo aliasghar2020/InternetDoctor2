@@ -7,7 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,17 +43,20 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
         isLoading = false
     }
 
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        state = pullRefreshState,
-        onRefresh = {
-            scope.launch {
-                isRefreshing = true
-                delay(1000)
-                isRefreshing = false
-            }
-        },
-        modifier = Modifier.fillMaxSize()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pullToRefresh(
+                isRefreshing = isRefreshing,
+                state = pullRefreshState,
+                onRefresh = {
+                    scope.launch {
+                        isRefreshing = true
+                        delay(1000)
+                        isRefreshing = false
+                    }
+                }
+            )
     ) {
         Scaffold(
             topBar = {
