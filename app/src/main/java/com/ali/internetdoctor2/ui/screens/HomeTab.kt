@@ -2,9 +2,12 @@ package com.ali.internetdoctor2.ui.screens
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -33,7 +37,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     val diagnosisResult by viewModel.diagnosisResult.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     
-    // ✅ ✅ ✅ انیمیشن پالس برای دکمه اصلی
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -52,7 +55,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // ✅ ✅ ✅ هدر با گرادیان زیباتر
         Spacer(Modifier.height(8.dp))
         
         GradientCard(
@@ -79,19 +81,17 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row {
-                        Surface(
-                            modifier = Modifier.padding(end = 8.dp),
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.2)
-                        ) {
-                            Text(
-                                "نسخه 3.0",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
+                    Surface(
+                        modifier = Modifier.padding(end = 8.dp),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.2f)
+                    ) {
+                        Text(
+                            "نسخه 3.0",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
                 }
                 IconButton(onClick = { navController.navigate("settings") }) {
@@ -105,7 +105,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ دکمه اصلی تست سرعت - بزرگ و برجسته
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -125,14 +124,13 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                         .clip(AppShapes.CardShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    // ✅ انیمیشن پالس
                     if (!isAnalyzing) {
                         Surface(
                             modifier = Modifier
                                 .size(140.dp)
                                 .scale(pulseScale),
                             shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.1)
+                            color = Color.White.copy(alpha = 0.1f)
                         ) {}
                     }
                     
@@ -187,7 +185,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ نمایش نتیجه آخرین تست
         diagnosisResult?.let { result ->
             PressableCard(
                 modifier = Modifier
@@ -245,7 +242,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ ✅ ✅ بخش دسترسی سریع - گرید ۳ تایی
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -257,7 +253,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 color = MaterialTheme.colorScheme.onBackground
             )
             
-            // ردیف ۱
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -288,7 +283,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 )
             }
             
-            // ردیف ۲
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -324,7 +318,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ کارت دسترسی سریع - زیباتر با گرادیان
 @Composable
 fun QuickActionCard(
     icon: ImageVector,
@@ -334,7 +327,7 @@ fun QuickActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
@@ -365,7 +358,7 @@ fun QuickActionCard(
                 Surface(
                     modifier = Modifier.size(44.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.25)
+                    color = Color.White.copy(alpha = 0.25f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -386,7 +379,7 @@ fun QuickActionCard(
                 Text(
                     subtitle,
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.9)
+                    color = Color.White.copy(alpha = 0.9f)
                 )
             }
         }
