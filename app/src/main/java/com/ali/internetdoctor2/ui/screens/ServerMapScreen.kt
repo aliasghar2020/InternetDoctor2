@@ -1,10 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -12,8 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,54 +87,46 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
             }
 
             // ✅ ✅ ✅ بخش سرورهای ایران
-            SectionHeader(title = "🇮🇷 سرورهای ایران", color = AppColors.Success)
+            SectionHeaderMap(title = "🇮🇷 سرورهای ایران", color = AppColors.Success)
             
             allServers.filter { it.country == "Iran" }.forEach { server ->
                 ServerMapCard(
                     server = server,
                     isSelected = server.id == selectedServer.id,
-                    onClick = {
-                        viewModel.selectServer(server)
-                    }
+                    onClick = { viewModel.selectServer(server) }
                 )
             }
 
             // ✅ ✅ ✅ بخش سرورهای اروپا
-            SectionHeader(title = "🇪🇺 سرورهای اروپا", color = AppColors.Primary)
+            SectionHeaderMap(title = "🇪🇺 سرورهای اروپا", color = AppColors.Primary)
             
             allServers.filter { it.country in listOf("Turkey", "Germany", "UK") }.forEach { server ->
                 ServerMapCard(
                     server = server,
                     isSelected = server.id == selectedServer.id,
-                    onClick = {
-                        viewModel.selectServer(server)
-                    }
+                    onClick = { viewModel.selectServer(server) }
                 )
             }
 
             // ✅ ✅ ✅ بخش سرورهای جهانی
-            SectionHeader(title = "🌐 سرورهای جهانی", color = AppColors.Purple)
+            SectionHeaderMap(title = "🌐 سرورهای جهانی", color = AppColors.Purple)
             
             allServers.filter { it.country == "Global" }.forEach { server ->
                 ServerMapCard(
                     server = server,
                     isSelected = server.id == selectedServer.id,
-                    onClick = {
-                        viewModel.selectServer(server)
-                    }
+                    onClick = { viewModel.selectServer(server) }
                 )
             }
 
             // ✅ ✅ ✅ بخش سرورهای آمریکا
-            SectionHeader(title = "🇺🇸 سرورهای آمریکا", color = AppColors.Error)
+            SectionHeaderMap(title = "🇺🇸 سرورهای آمریکا", color = AppColors.Error)
             
             allServers.filter { it.country == "USA" }.forEach { server ->
                 ServerMapCard(
                     server = server,
                     isSelected = server.id == selectedServer.id,
-                    onClick = {
-                        viewModel.selectServer(server)
-                    }
+                    onClick = { viewModel.selectServer(server) }
                 )
             }
 
@@ -147,9 +135,9 @@ fun ServerMapScreen(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
-// ✅ ✅ ✅ هدر بخش
+// ✅ ✅ ✅ نام تغییر کرد به SectionHeaderMap تا با ToolsTab.kt تداخل نداشته باشد
 @Composable
-fun SectionHeader(title: String, color: Color) {
+private fun SectionHeaderMap(title: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(
             modifier = Modifier.size(4.dp),
@@ -176,16 +164,13 @@ fun ServerMapCard(
     val bgColor = if (isSelected) AppColors.Primary.copy(alpha = 0.12f)
                   else MaterialTheme.colorScheme.surfaceVariant
 
-    val borderColor = if (isSelected) AppColors.Primary else Color.Transparent
-
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = AppShapes.CardShape,
         colors = CardDefaults.cardColors(containerColor = bgColor),
         border = CardDefaults.outlinedCardBorder().copy(
-            width = if (isSelected) 2.dp else 0.dp,
-            brush = Brush.horizontalGradient(listOf(borderColor, borderColor))
+            width = if (isSelected) 2.dp else 0.dp
         )
     ) {
         Row(
@@ -194,15 +179,9 @@ fun ServerMapCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // پرچم
-            Text(
-                server.flag,
-                fontSize = 32.sp
-            )
-
+            Text(server.flag, fontSize = 32.sp)
             Spacer(Modifier.width(12.dp))
 
-            // اطلاعات
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     server.nameFa,
@@ -217,7 +196,6 @@ fun ServerMapCard(
                 )
             }
 
-            // آیکون انتخاب
             if (isSelected) {
                 Surface(
                     modifier = Modifier.size(28.dp),
