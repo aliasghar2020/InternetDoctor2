@@ -81,12 +81,12 @@
 # ✅ Rules for Material Icons
 -keep class androidx.compose.material.icons.** { *; }
 
-# ✅ Rules for WorkManager
--keep class androidx.work.** { *; }
--keep class * extends androidx.work.Worker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
-
 # ✅ Rules for Network
 -keep class java.net.** { *; }
 -keep class javax.net.ssl.** { *; }
+
+# ✅ Rules for AlarmManager و BroadcastReceiver
+-keep class com.ali.internetdoctor2.service.AutoTestReceiver { *; }
+-keepclassmembers class com.ali.internetdoctor2.service.AutoTestReceiver {
+    public <init>();
+}
