@@ -146,6 +146,7 @@ fun ToolsTab(viewModel: MainViewModel, navController: NavController) {
     }
 }
 
+// ✅ ✅ ✅ SectionHeader فقط در ToolsTab تعریف می‌شود
 @Composable
 fun SectionHeader(title: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,9 +174,9 @@ fun ToolCard(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressedState = interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressedState.value) 0.97f else 1f,
         animationSpec = tween(150)
     )
     
