@@ -11,17 +11,17 @@ import java.util.concurrent.ConcurrentHashMap
 object NetworkRequestManager {
     
     // ✅ Rate limiters برای API های مختلف
-    private val speedTestLimiter = RateLimiter(maxRequests = 5, windowMs = 60_000L)  // ۵ درخواست در دقیقه
-    private val ipInfoLimiter = RateLimiter(maxRequests = 10, windowMs = 60_000L)   // ۱۰ درخواست در دقیقه
-    private val dnsLimiter = RateLimiter(maxRequests = 15, windowMs = 60_000L)      // ۱۵ درخواست در دقیقه
-    private val pingLimiter = RateLimiter(maxRequests = 20, windowMs = 60_000L)     // ۲۰ درخواست در دقیقه
+    val speedTestLimiter = RateLimiter(maxRequests = 5, windowMs = 60_000L)
+    val ipInfoLimiter = RateLimiter(maxRequests = 10, windowMs = 60_000L)
+    val dnsLimiter = RateLimiter(maxRequests = 15, windowMs = 60_000L)
+    val pingLimiter = RateLimiter(maxRequests = 20, windowMs = 60_000L)
     
     // ✅ کش برای نتایج
     private val cache = ConcurrentHashMap<String, CacheEntry>()
     private val cacheMutex = Mutex()
     
     data class CacheEntry(
-        val data: Any,
+        val data: Any?,
         val timestamp: Long,
         val ttlMs: Long
     ) {
@@ -30,15 +30,10 @@ object NetworkRequestManager {
     
     /**
      * ✅ ✅ ✅ اجرای درخواست با rate limit و کش
-     * @param key کلید منحصر به فرد برای کش
-     * @param ttlMs زمان اعتبار کش (پیش‌فرض ۵ دقیقه)
-     * @param limiter rate limiter مورد استفاده
-     * @param maxRetries حداکثر تعداد تلاش مجدد
-     * @param request تابع درخواست واقعی
      */
     suspend fun <T> executeWithRateLimit(
         key: String,
-        ttlMs: Long = 5 * 60_000L,  // ۵ دقیقه
+        ttlMs: Long = 5 * 60_000L,
         limiter: RateLimiter,
         maxRetries: Int = 3,
         request: suspend () -> T
@@ -65,7 +60,7 @@ object NetworkRequestManager {
                     // ✅ ذخیره در کش
                     cacheMutex.withLock {
                         cache[key] = CacheEntry(
-                            data = result,
+                            data = result as Any?,
                             timestamp = System.currentTimeMillis(),
                             ttlMs = ttlMs
                         )
@@ -75,15 +70,13 @@ object NetworkRequestManager {
                 } catch (e: Exception) {
                     lastError = e
                     if (attempt < maxRetries) {
-                        // ✅ Exponential backoff
                         delay(1000L * attempt)
                     }
                 }
             } else {
-                // ✅ Rate limited - صبر کن
                 val waitTime = limiter.getWaitTimeMs()
                 if (waitTime > 0) {
-                    delay(waitTime + 1000L)  // ۱ ثانیه اضافه برای اطمینان
+                    delay(waitTime + 1000L)
                 }
             }
         }
@@ -91,23 +84,14 @@ object NetworkRequestManager {
         return NetworkResult.Error(lastError ?: Exception("Unknown error"))
     }
     
-    /**
-     * ✅ پاک کردن کش
-     */
     suspend fun clearCache() = cacheMutex.withLock {
         cache.clear()
     }
     
-    /**
-     * ✅ پاک کردن یک آیتم از کش
-     */
     suspend fun clearCacheEntry(key: String) = cacheMutex.withLock {
         cache.remove(key)
     }
     
-    /**
-     * ✅ وضعیت کش
-     */
     suspend fun getCacheSize(): Int = cacheMutex.withLock {
         cache.size
     }
