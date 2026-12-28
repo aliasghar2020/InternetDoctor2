@@ -1,6 +1,10 @@
 package com.ali.internetdoctor2.service
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -23,8 +27,8 @@ object AutoTestManager {
                 prefs[KEY_INTERVAL] = intervalMinutes
             }
         }
-        // ✅ ✅ ✅ استفاده از WorkManager به جای AlarmManager
-        AutoTestWorker.startAutoTest(context, intervalMinutes)
+        // ✅ استفاده از AlarmManager (روش قبلی که کار می‌کرد)
+        scheduleAutoTest(context, intervalMinutes)
     }
 
     fun disableAutoTest(context: Context) {
@@ -33,8 +37,7 @@ object AutoTestManager {
                 prefs[KEY_ENABLED] = false
             }
         }
-        // ✅ ✅ ✅ توقف WorkManager
-        AutoTestWorker.stopAutoTest(context)
+        cancelAutoTest(context)
     }
 
     fun isAutoTestEnabled(context: Context): Boolean {
@@ -51,5 +54,56 @@ object AutoTestManager {
                 .map { prefs -> prefs[KEY_INTERVAL] ?: 30 }
                 .first()
         }
+    }
+
+    // ✅ ✅ ✅ زمان‌بندی با AlarmManager
+    private fun scheduleAutoTest(context: Context, intervalMinutes: Int) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AutoTestReceiver::class.java)
+        
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            else
+                PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val intervalMillis = intervalMinutes * 60 * 1000L
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + intervalMillis,
+                pendingIntent
+            )
+        } else {
+            alarmManager.setRepeating(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + intervalMillis,
+                intervalMillis,
+                pendingIntent
+            )
+        }
+    }
+
+    // ✅ ✅ ✅ لغو زمان‌بندی
+    private fun cancelAutoTest(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AutoTestReceiver::class.java)
+        
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            else
+                PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        alarmManager.cancel(pendingIntent)
     }
 }
