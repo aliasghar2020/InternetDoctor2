@@ -1,8 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -57,44 +57,59 @@ fun AchievementsScreen(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // هدر
-            AnimatedCard(index = 0) {
-                GradientCard(
-                    gradient = AppGradients.WarningGradient,
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = 12.dp
-                ) {
-                    Text("🏆 دستاوردهای شما", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.CardShape,
+                colors = CardDefaults.cardColors(
+                    containerColor = AppColors.Warning.copy(alpha = 0.1f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "🏆 دستاوردهای شما",
+                        color = AppColors.Warning,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(Modifier.height(8.dp))
                     val unlocked = achievements.count { it.unlocked }
-                    Text("$unlocked از ${achievements.size} باز شده", color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp)
+                    Text(
+                        "$unlocked از ${achievements.size} باز شده",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp
+                    )
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(
                         progress = if (achievements.isNotEmpty()) unlocked.toFloat() / achievements.size else 0f,
                         modifier = Modifier.fillMaxWidth().height(10.dp),
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.3f)
+                        color = AppColors.Warning,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 }
             }
 
             if (isLoading) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     CircularProgressIndicator()
                 }
             } else {
-                achievements.forEachIndexed { index, achievement ->
-                    AnimatedCard(index = index + 1) {
+                // ✅ ✅ ✅ LazyColumn به جای Column + verticalScroll
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(achievements) { index, achievement ->
                         AchievementCard(achievement = achievement)
                     }
                 }
             }
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -114,10 +129,8 @@ fun AchievementCard(achievement: Achievement) {
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // ✅ آیکون
             Box(
-                modifier = Modifier
-                    .size(56.dp),
+                modifier = Modifier.size(56.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -140,7 +153,6 @@ fun AchievementCard(achievement: Achievement) {
 
             Spacer(Modifier.width(16.dp))
 
-            // ✅ متن
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     achievement.title,
@@ -163,7 +175,6 @@ fun AchievementCard(achievement: Achievement) {
                 }
             }
 
-            // ✅ وضعیت
             if (achievement.unlocked) {
                 Icon(
                     Icons.Default.CheckCircle,
