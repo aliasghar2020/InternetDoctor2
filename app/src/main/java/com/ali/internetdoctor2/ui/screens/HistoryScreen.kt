@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +35,7 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
     var isLoading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     
-    // ✅ ✅ ✅ Pull to Refresh
+    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -43,20 +44,17 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
         isLoading = false
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pullToRefresh(
-                isRefreshing = isRefreshing,
-                state = pullRefreshState,
-                onRefresh = {
-                    scope.launch {
-                        isRefreshing = true
-                        delay(1000)
-                        isRefreshing = false
-                    }
-                }
-            )
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        state = pullRefreshState,
+        onRefresh = {
+            scope.launch {
+                isRefreshing = true
+                delay(1000)
+                isRefreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize()
     ) {
         Scaffold(
             topBar = {
