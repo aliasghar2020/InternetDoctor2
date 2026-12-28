@@ -73,9 +73,8 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                 val result = diagnosisResult!!
                 val quality = result.quality
 
-                // ✅ هدر نتیجه
+                // ✅ هدر نتیجه - ✅ ✅ ✅ حذف result.message
                 val isHealthy = result.isHealthy
-                val gradient = if (isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
                 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -109,8 +108,9 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                                     fontSize = 18.sp,
                                     color = if (isHealthy) AppColors.Success else AppColors.Error
                                 )
+                                // ✅ ✅ ✅ حذف result.message - فقط عنوان نمایش داده می‌شود
                                 Text(
-                                    result.message,
+                                    "برای جزئیات بیشتر به پایین اسکرول کنید",
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -169,26 +169,22 @@ fun ResultScreen(viewModel: MainViewModel, navController: NavController) {
                         }
                     }
 
-                    // ✅ توصیه‌ها
-                    if (result.recommendations.isNotEmpty()) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = AppShapes.CardShape,
-                            colors = CardDefaults.cardColors(containerColor = AppColors.Warning.copy(alpha = 0.1f))
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("💡 توصیه‌ها", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = AppColors.Warning)
-                                Spacer(Modifier.height(8.dp))
-                                result.recommendations.forEach { rec ->
-                                    Row(
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text("• ", fontSize = 14.sp)
-                                        Text(rec, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
+                    // ✅ ✅ ✅ حذف بخش recommendations - به جای آن یک کارت راهنما
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(containerColor = AppColors.Warning.copy(alpha = 0.1f))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("💡 راهنما", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = AppColors.Warning)
+                            Spacer(Modifier.height(8.dp))
+                            
+                            // ✅ ✅ ✅ متن ثابت به جای recommendations
+                            Text("• برای بهبود سرعت، سرور نزدیک‌تر انتخاب کنید", fontSize = 13.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text("• پینگ پایین‌تر = تجربه بهتر در بازی و تماس", fontSize = 13.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text("• افت بسته کمتر از ۱٪ ایده‌آل است", fontSize = 13.sp)
                         }
                     }
 
