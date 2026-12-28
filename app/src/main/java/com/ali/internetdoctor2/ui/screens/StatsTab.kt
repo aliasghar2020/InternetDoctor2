@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,24 +39,21 @@ import kotlinx.coroutines.launch
 fun StatsTab(viewModel: MainViewModel, navController: NavController) {
     val scope = rememberCoroutineScope()
     
-    // ✅ ✅ ✅ Pull to Refresh
+    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pullToRefresh(
-                isRefreshing = isRefreshing,
-                state = pullRefreshState,
-                onRefresh = {
-                    scope.launch {
-                        isRefreshing = true
-                        delay(1000)
-                        isRefreshing = false
-                    }
-                }
-            )
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        state = pullRefreshState,
+        onRefresh = {
+            scope.launch {
+                isRefreshing = true
+                delay(1000)
+                isRefreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize()
     ) {
         Column(
             modifier = Modifier
