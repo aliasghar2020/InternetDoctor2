@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,20 +49,23 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        state = pullRefreshState,
-        onRefresh = {
-            scope.launch {
-                isRefreshing = true
-                viewModel.diagnoseNetwork()
-                while (viewModel.isAnalyzing.value) {
-                    delay(100)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pullToRefresh(
+                isRefreshing = isRefreshing,
+                state = pullRefreshState,
+                onRefresh = {
+                    scope.launch {
+                        isRefreshing = true
+                        viewModel.diagnoseNetwork()
+                        while (viewModel.isAnalyzing.value) {
+                            delay(100)
+                        }
+                        isRefreshing = false
+                    }
                 }
-                isRefreshing = false
-            }
-        },
-        modifier = Modifier.fillMaxSize()
+            )
     ) {
         Column(
             modifier = Modifier
