@@ -15,69 +15,86 @@ import com.ali.internetdoctor2.network.IpInfoManager
 import kotlinx.coroutines.*
 
 class IpMonitorService : Service() {
-
+    
+    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var ipInfoManager: IpInfoManager? = null
+    private var monitorJob: Job? = null
+    private var lastIp: String? = null
+    
     companion object {
-        const val CHANNEL_ID = "ip_monitor_channel"
-        const val NOTIFICATION_ID = 3001
-        private var isRunning = false
-
+        private const val CHANNEL_ID = "ip_monitor_channel"
+        private const val NOTIFICATION_ID = 2001
+        
         fun start(context: Context) {
-            if (!isRunning) {
-                val intent = Intent(context, IpMonitorService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
+            val intent = Intent(context, IpMonitorService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
             }
         }
-
+        
         fun stop(context: Context) {
             val intent = Intent(context, IpMonitorService::class.java)
             context.stopService(intent)
         }
     }
-
-    private var job: Job? = null
-
+    
     override fun onCreate() {
         super.onCreate()
+        ipInfoManager = IpInfoManager(this)
         createNotificationChannel()
+        startForeground(NOTIFICATION_ID, createNotification("در حال مانیتورینگ IP..."))
     }
-
+    
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        isRunning = true
-        showNotification("مانیتورینگ IP فعال شد")
-
-        job = CoroutineScope(Dispatchers.IO).launch {
-            val ipInfoManager = IpInfoManager(this@IpMonitorService)
-            var lastIp = ipInfoManager.getCachedIpInfo()?.ip
-
+        monitorJob = serviceScope.launch {
             while (isActive) {
-                delay(60000) // هر ۱ دقیقه
                 try {
-                    val newIpInfo = ipInfoManager.getIpInfo()
-                    if (lastIp != null && lastIp != newIpInfo.ip) {
-                        showIpChangedNotification(lastIp, newIpInfo.ip)
+                    val ipInfo = ipInfoManager?.getCachedIpInfo()
+                    val currentIp = ipInfo?.ip ?: "نامشخص"
+                    
+                    if (lastIp == null) {
+                        lastIp = currentIp
+                    } else if (lastIp != currentIp) {
+                        // ✅ IP تغییر کرد - اعلان ارسال کن
+                        sendIpChangedNotification(currentIp, lastIp ?: "")
+                        lastIp = currentIp
                     }
-                    lastIp = newIpInfo.ip
                 } catch (e: Exception) {
                     // خطا را نادیده بگیر
                 }
+                
+                delay(60_000L) // بررسی هر ۱ دقیقه
             }
         }
-
+        
         return START_STICKY
     }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        job?.cancel()
-        isRunning = false
+    
+    private fun sendIpChangedNotification(newIp: String, oldIp: String) {
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("🔄 IP شما تغییر کرد!")
+            .setContentText("IP قبلی: $oldIp\nIP جدید: $newIp")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(NOTIFICATION_ID + 1, notification)
     }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
+    
+    private fun createNotification(text: String): android.app.Notification {
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle("مانیتورینگ IP")
+            .setContentText(text)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .build()
+    }
+    
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -87,38 +104,16 @@ class IpMonitorService : Service() {
             ).apply {
                 description = "اعلان تغییر IP"
             }
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(channel)
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
         }
     }
-
-    private fun showNotification(message: String) {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("دکتر اینترنت")
-            .setContentText(message)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-        startForeground(NOTIFICATION_ID, notification)
-    }
-
-    private fun showIpChangedNotification(oldIp: String, newIp: String) {
-        val intent = Intent(this, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("⚠️ IP شما تغییر کرد!")
-            .setContentText("از $oldIp به $newIp")
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID + 1, notification)
+    
+    override fun onBind(intent: Intent?): IBinder? = null
+    
+    override fun onDestroy() {
+        super.onDestroy()
+        monitorJob?.cancel()
+        serviceScope.cancel()
     }
 }
