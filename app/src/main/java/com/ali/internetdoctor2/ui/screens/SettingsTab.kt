@@ -94,7 +94,7 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
             }
         }
 
-        // ✅ بخش ظاهر
+        // ✅ بخش ظاهر - ✅ استفاده از SectionHeader از ToolsTab
         SectionHeader(title = "🎨 ظاهر", color = AppColors.Purple)
 
         SettingCard(
@@ -360,9 +360,9 @@ fun ThemeOptionRow(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressedState = interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressedState.value) 0.97f else 1f,
         animationSpec = tween(150)
     )
     
@@ -446,9 +446,9 @@ fun SettingCard(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressedState = interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressedState.value) 0.97f else 1f,
         animationSpec = tween(150)
     )
     
@@ -511,25 +511,6 @@ fun SettingCard(
                 modifier = Modifier.size(24.dp)
             )
         }
-    }
-}
-
-// ✅ ✅ ✅ هدر بخش
-@Composable
-fun SectionHeader(title: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            modifier = Modifier.size(4.dp),
-            shape = CircleShape,
-            color = color
-        ) {}
-        Spacer(Modifier.width(10.dp))
-        Text(
-            title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
     }
 }
 
