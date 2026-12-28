@@ -15,21 +15,23 @@ data class IpInfo(
     val region: String,
     val country: String,
     val org: String,
-    val timezone: String
-)
+    val timezone: String,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0
+) {
+    val publicIp: String get() = ip
+    val isp: String get() = org
+}
 
 class IpInfoManager(private val context: Context) {
     
     private var cachedIpInfo: IpInfo? = null
     
-    /**
-     * ✅ ✅ ✅ دریافت IP Info با Rate Limiting و Caching
-     */
     suspend fun getIpInfo(): IpInfo? = withContext(Dispatchers.IO) {
         try {
             val result = NetworkRequestManager.executeWithRateLimit(
                 key = "ip_info_main",
-                ttlMs = 10 * 60_000L,  // ۱۰ دقیقه کش
+                ttlMs = 10 * 60_000L,
                 limiter = NetworkRequestManager.ipInfoLimiter,
                 maxRetries = 2
             ) {
@@ -41,19 +43,13 @@ class IpInfoManager(private val context: Context) {
                     cachedIpInfo = result.data
                     result.data
                 }
-                is NetworkResult.Error -> {
-                    // بازگشت به کش قبلی
-                    cachedIpInfo
-                }
+                is NetworkResult.Error -> cachedIpInfo
             }
         } catch (e: Exception) {
             cachedIpInfo
         }
     }
     
-    /**
-     * ✅ ✅ ✅ دریافت مستقیم از شبکه
-     */
     private fun fetchIpInfoFromNetwork(): IpInfo {
         val url = URL("https://ipinfo.io/json")
         val connection = url.openConnection() as HttpURLConnection
@@ -67,26 +63,21 @@ class IpInfoManager(private val context: Context) {
         connection.disconnect()
         
         val json = JSONObject(response)
+        val loc = json.optString("loc", "").split(",")
         return IpInfo(
             ip = json.optString("ip", ""),
             city = json.optString("city", ""),
             region = json.optString("region", ""),
             country = json.optString("country", ""),
             org = json.optString("org", ""),
-            timezone = json.optString("timezone", "")
+            timezone = json.optString("timezone", ""),
+            latitude = loc.getOrNull(0)?.toDoubleOrNull() ?: 0.0,
+            longitude = loc.getOrNull(1)?.toDoubleOrNull() ?: 0.0
         )
     }
     
-    /**
-     * ✅ دریافت IP Info از کش
-     */
-    fun getCachedIpInfo(): IpInfo? {
-        return cachedIpInfo
-    }
+    fun getCachedIpInfo(): IpInfo? = cachedIpInfo
     
-    /**
-     * ✅ پاک کردن کش
-     */
     fun clearCache() {
         cachedIpInfo = null
     }
