@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Constraints
 import androidx.work.NetworkType
+import androidx.work.WorkInfo
 import com.ali.internetdoctor2.data.HistoryItem
 import com.ali.internetdoctor2.data.HistoryRepository
 import com.ali.internetdoctor2.data.StatsRepository
@@ -23,8 +24,8 @@ class AutoTestWorker(
     workerParams: WorkerParameters
 ) : CoroutineWorker(context, workerParams) {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        return@withContext try {
+    override suspend fun doWork(): Result {
+        return try {
             val analyzer = ProblemAnalyzer(applicationContext)
             val historyRepo = HistoryRepository(applicationContext)
             val statsRepo = StatsRepository(applicationContext)
@@ -108,8 +109,10 @@ class AutoTestWorker(
             val workInfos = WorkManager.getInstance(context)
                 .getWorkInfosForUniqueWork(WORK_NAME)
                 .get()
-            return workInfos.any { it.state == androidx.work.WorkInfo.State.ENQUEUED || 
-                                   it.state == androidx.work.WorkInfo.State.RUNNING }
+            return workInfos.any { 
+                it.state == WorkInfo.State.ENQUEUED || 
+                it.state == WorkInfo.State.RUNNING 
+            }
         }
     }
 }
