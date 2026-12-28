@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +32,7 @@ fun AchievementsScreen(navController: NavController) {
     var achievements by remember { mutableStateOf<List<Achievement>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     
-    // ✅ ✅ ✅ Pull to Refresh
+    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -42,21 +43,18 @@ fun AchievementsScreen(navController: NavController) {
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pullToRefresh(
-                isRefreshing = isRefreshing,
-                state = pullRefreshState,
-                onRefresh = {
-                    scope.launch {
-                        isRefreshing = true
-                        achievements = AchievementManager.getAchievements(context)
-                        delay(500)
-                        isRefreshing = false
-                    }
-                }
-            )
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        state = pullRefreshState,
+        onRefresh = {
+            scope.launch {
+                isRefreshing = true
+                achievements = AchievementManager.getAchievements(context)
+                delay(500)
+                isRefreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize()
     ) {
         Scaffold(
             topBar = {
