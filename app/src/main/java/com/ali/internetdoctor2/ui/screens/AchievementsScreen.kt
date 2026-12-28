@@ -32,7 +32,6 @@ fun AchievementsScreen(navController: NavController) {
     var achievements by remember { mutableStateOf<List<Achievement>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     
-    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
