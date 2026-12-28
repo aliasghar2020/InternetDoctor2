@@ -46,7 +46,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
     val selectedServer by viewModel.selectedServer.collectAsState()
     val scope = rememberCoroutineScope()
     
-    // ✅ Pull to Refresh
     val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -75,7 +74,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // ✅ هدر
             GradientCard(
                 gradient = Brush.horizontalGradient(
                     listOf(Color(0xFF4F46E5), Color(0xFF0EA5E9))
@@ -157,7 +155,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ دکمه تست سرعت با Skeleton
             if (isAnalyzing) {
                 SkeletonButton(
                     modifier = Modifier
@@ -218,7 +215,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ کارت نتیجه با Skeleton
             if (isAnalyzing) {
                 SkeletonCard(
                     modifier = Modifier
@@ -286,7 +282,6 @@ fun HomeTab(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ دسترسی سریع
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
