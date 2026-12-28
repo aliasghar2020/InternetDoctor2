@@ -25,14 +25,11 @@ enum class NATType {
 
 class AdvancedNetworkInfo(private val context: Context) {
     
-    /**
-     * ✅ ✅ ✅ دریافت اطلاعات ISP با Rate Limiting
-     */
     suspend fun getISPInfo(): ISPInfo = withContext(Dispatchers.IO) {
         try {
             val result = NetworkRequestManager.executeWithRateLimit(
                 key = "isp_info",
-                ttlMs = 15 * 60_000L,  // ۱۵ دقیقه کش
+                ttlMs = 15 * 60_000L,
                 limiter = NetworkRequestManager.ipInfoLimiter,
                 maxRetries = 2
             ) {
@@ -41,18 +38,10 @@ class AdvancedNetworkInfo(private val context: Context) {
             
             when (result) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Error -> ISPInfo(
-                    name = "نامشخص",
-                    type = "نامشخص",
-                    asn = "نامشخص"
-                )
+                is NetworkResult.Error -> ISPInfo("نامشخص", "نامشخص", "نامشخص")
             }
         } catch (e: Exception) {
-            ISPInfo(
-                name = "خطا",
-                type = "نامشخص",
-                asn = "نامشخص"
-            )
+            ISPInfo("نامشخص", "نامشخص", "نامشخص")
         }
     }
     
@@ -81,14 +70,11 @@ class AdvancedNetworkInfo(private val context: Context) {
         }
     }
     
-    /**
-     * ✅ ✅ ✅ تست DNS Leak با Rate Limiting
-     */
     suspend fun testDNSLeak(): DNSLeakResult = withContext(Dispatchers.IO) {
         try {
             val result = NetworkRequestManager.executeWithRateLimit(
                 key = "dns_leak_test",
-                ttlMs = 5 * 60_000L,  // ۵ دقیقه کش
+                ttlMs = 5 * 60_000L,
                 limiter = NetworkRequestManager.dnsLimiter,
                 maxRetries = 2
             ) {
@@ -97,31 +83,17 @@ class AdvancedNetworkInfo(private val context: Context) {
             
             when (result) {
                 is NetworkResult.Success -> result.data
-                is NetworkResult.Error -> DNSLeakResult(
-                    dnsServers = emptyList(),
-                    isLeaking = false,
-                    details = "خطا در تست: ${result.exception.message}"
-                )
+                is NetworkResult.Error -> DNSLeakResult(emptyList(), false, "خطا: ${result.exception.message}")
             }
         } catch (e: Exception) {
-            DNSLeakResult(
-                dnsServers = emptyList(),
-                isLeaking = false,
-                details = "خطا: ${e.message}"
-            )
+            DNSLeakResult(emptyList(), false, "خطا: ${e.message}")
         }
     }
     
     private fun performDNSLeakTest(): DNSLeakResult {
         return try {
             val dnsServers = mutableListOf<String>()
-            
-            // تست با چند دامنه مختلف
-            val testDomains = listOf(
-                "dns.google.com",
-                "cloudflare-dns.com",
-                "opendns.com"
-            )
+            val testDomains = listOf("dns.google.com", "cloudflare-dns.com", "opendns.com")
             
             for (domain in testDomains) {
                 try {
@@ -132,29 +104,19 @@ class AdvancedNetworkInfo(private val context: Context) {
                             dnsServers.add(ip)
                         }
                     }
-                } catch (e: Exception) {
-                    // ادامه با دامنه بعدی
-                }
+                } catch (e: Exception) { }
             }
             
             DNSLeakResult(
                 dnsServers = dnsServers,
                 isLeaking = dnsServers.size > 3,
-                details = "تعداد DNS سرورهای یافت شده: ${dnsServers.size}\n" +
-                         "سرورها: ${dnsServers.joinToString(", ")}"
+                details = "تعداد DNS سرورهای یافت شده: ${dnsServers.size}\nسرورها: ${dnsServers.joinToString(", ")}"
             )
         } catch (e: Exception) {
-            DNSLeakResult(
-                dnsServers = emptyList(),
-                isLeaking = false,
-                details = "خطا در تست DNS: ${e.message}"
-            )
+            DNSLeakResult(emptyList(), false, "خطا در تست DNS: ${e.message}")
         }
     }
     
-    /**
-     * ✅ ✅ ✅ تست IPv6
-     */
     suspend fun testIPv6(): Boolean = withContext(Dispatchers.IO) {
         try {
             val result = NetworkRequestManager.executeWithRateLimit(
@@ -180,9 +142,6 @@ class AdvancedNetworkInfo(private val context: Context) {
         }
     }
     
-    /**
-     * ✅ ✅ ✅ تشخیص نوع NAT
-     */
     suspend fun detectNATType(): NATType = withContext(Dispatchers.IO) {
         try {
             val result = NetworkRequestManager.executeWithRateLimit(
@@ -205,7 +164,6 @@ class AdvancedNetworkInfo(private val context: Context) {
     
     private fun detectNAT(): NATType {
         return try {
-            // تست ساده NAT با بررسی IP عمومی و خصوصی
             val publicIp = getPublicIp()
             val privateIp = getPrivateIp()
             
