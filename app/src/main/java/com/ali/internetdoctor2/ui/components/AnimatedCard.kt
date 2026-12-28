@@ -19,8 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -40,14 +42,14 @@ fun AnimatedCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val visible = remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
     LaunchedEffect(index) {
         delay(index * 50L)
-        visible.value = true
+        visible = true
     }
     
     AnimatedVisibility(
-        visible = visible.value,
+        visible = visible,
         enter = fadeIn(animationSpec = tween(400)) +
                 slideInVertically(
                     initialOffsetY = { it / 2 },
@@ -69,9 +71,9 @@ fun GradientCard(
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressedState = interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = if (isPressedState.value) 0.98f else 1f,
         animationSpec = tween(150)
     )
     
@@ -141,9 +143,9 @@ fun PressableCard(
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressedState = interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
+        targetValue = if (isPressedState.value) 0.97f else 1f,
         animationSpec = tween(150)
     )
     
