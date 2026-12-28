@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- اجازه ترافیک HTTP برای مودم‌ها (192.168.x.x, 10.x.x.x) -->
+    <!-- ✅ فقط مودم اجازه HTTP دارد -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">192.168.1.1</domain>
         <domain includeSubdomains="true">192.168.0.1</domain>
         <domain includeSubdomains="true">192.168.100.1</domain>
-        <domain includeSubdomains="true">10.0.0.1</domain>
         <domain includeSubdomains="true">tendawifi.com</domain>
-        <domain includeSubdomains="true">tplinkwifi.net</domain>
-        <domain includeSubdomains="true">routerlogin.net</domain>
+        <domain includeSubdomains="true">tplogin.cn</domain>
     </domain-config>
-
-    <!-- تنظیمات پیش‌فرض: فقط HTTPS -->
+    
+    <!-- ✅ بقیه ترافیک باید HTTPS باشد -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
