@@ -54,7 +54,6 @@ fun AchievementsScreen(navController: NavController) {
                     }
                 },
                 actions = {
-                    // ✅ دکمه رفرش
                     IconButton(onClick = {
                         scope.launch {
                             isRefreshing = true
@@ -142,7 +141,8 @@ fun AchievementCard(achievement: Achievement) {
         modifier = Modifier.fillMaxWidth(),
         shape = AppShapes.CardShape,
         colors = CardDefaults.cardColors(
-            containerContainer = if (achievement.unlocked)
+            // ✅ ✅ ✅ اصلاح: containerColor به جای containerContainer
+            containerColor = if (achievement.unlocked)
                 AppColors.Success.copy(alpha = 0.1f)
             else MaterialTheme.colorScheme.surfaceVariant
         )
