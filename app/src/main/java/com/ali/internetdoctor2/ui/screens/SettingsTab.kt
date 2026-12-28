@@ -66,7 +66,7 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
                 Surface(
                     modifier = Modifier.size(56.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.25)
+                    color = Color.White.copy(alpha = 0.25f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -511,6 +511,25 @@ fun SettingCard(
                 modifier = Modifier.size(24.dp)
             )
         }
+    }
+}
+
+// ✅ ✅ ✅ هدر بخش
+@Composable
+fun SectionHeader(title: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            modifier = Modifier.size(4.dp),
+            shape = CircleShape,
+            color = color
+        ) {}
+        Spacer(Modifier.width(10.dp))
+        Text(
+            title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
     }
 }
 
