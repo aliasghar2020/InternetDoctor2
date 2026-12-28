@@ -1,8 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,7 +24,7 @@ import java.util.*
 @Composable
 fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
     val history by viewModel.history.collectAsState()
-    val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()) }
+    var showClearDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -43,112 +43,189 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                 },
                 actions = {
                     if (history.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearHistory() }) {
-                            Icon(Icons.Default.Delete, "پاک کردن", tint = AppColors.Error)
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(Icons.Default.Delete, "پاک کردن تاریخچه")
                         }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            AnimatedCard(index = 0) {
-                GradientCard(
-                    gradient = AppGradients.WarningGradient,
-                    modifier = Modifier.fillMaxWidth(),
-                    elevation = 12.dp  // ✅ ✅ ✅ اصلاح شد
-                ) {
+        if (history.isEmpty()) {
+            // ✅ حالت خالی
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Default.History,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
                     Text(
-                        "📜 تاریخچه تست‌های شما",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        "هنوز تستی انجام نداده‌اید",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "${history.size} تست ثبت شده است",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 13.sp
+                        "اولین تست سرعت خود را انجام دهید",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-
-            if (history.isEmpty()) {
-                AnimatedCard(index = 1) {
+        } else {
+            // ✅ ✅ ✅ LazyColumn به جای Column + verticalScroll
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 16.dp)
+            ) {
+                item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = AppShapes.CardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Default.History,
+                                Icons.Default.Info,
                                 null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                modifier = Modifier.size(64.dp)
+                                tint = AppColors.Primary,
+                                modifier = Modifier.size(24.dp)
                             )
-                            Spacer(Modifier.height(16.dp))
-                            Text(
-                                "هنوز تستی ثبت نشده است",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "تعداد کل تست‌ها: ${history.size}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    "میانگین سرعت: ${String.format("%.1f", history.map { it.downloadSpeed }.average())} Mbps",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
-            } else {
-                history.reversed().forEachIndexed { index, item ->
-                    AnimatedCard(index = index + 1) {
-                        HistoryItemCard(item = item, dateFormat = dateFormat)
-                    }
+
+                items(history.sortedByDescending { it.timestamp }) { item ->
+                    HistoryCard(item = item)
                 }
             }
-
-            Spacer(Modifier.height(8.dp))
         }
+    }
+
+    // ✅ دیالوگ پاک کردن
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Delete,
+                    null,
+                    tint = AppColors.Error,
+                    modifier = Modifier.size(40.dp)
+                )
+            },
+            title = { Text("پاک کردن تاریخچه", fontWeight = FontWeight.Bold) },
+            text = { Text("آیا مطمئن هستید که می‌خواهید تمام تاریخچه را پاک کنید؟") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.clearHistory()
+                        showClearDialog = false
+                    },
+                    shape = AppShapes.ButtonShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Error)
+                ) {
+                    Text("پاک کردن", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("انصراف") }
+            }
+        )
     }
 }
 
+// ✅ ✅ ✅ کارت تاریخچه
 @Composable
-fun HistoryItemCard(item: HistoryItem, dateFormat: SimpleDateFormat) {
-    val gradient = if (item.isHealthy) AppGradients.SuccessGradient else AppGradients.ErrorGradient
+fun HistoryCard(item: HistoryItem) {
+    val dateFormat = SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault())
+    val dateStr = dateFormat.format(Date(item.timestamp))
 
-    GradientCard(
-        gradient = gradient,
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = 6.dp  // ✅ ✅ ✅ اصلاح شد
+        shape = AppShapes.CardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (item.isHealthy) 
+                AppColors.Success.copy(alpha = 0.08f) 
+            else 
+                AppColors.Error.copy(alpha = 0.08f)
+        )
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = AppShapes.CardShape,
+                color = if (item.isHealthy) AppColors.Success else AppColors.Error
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (item.isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    if (item.isHealthy) "✅ سالم" else "⚠️ مشکل",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    dateStr,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    dateFormat.format(Date(item.timestamp)),
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 11.sp
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("${item.pingMs}ms", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("${String.format("%.1f", item.downloadSpeed)} Mbps", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column {
+                        Text("📥 ${String.format("%.1f", item.downloadSpeed)}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Mbps", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Column {
+                        Text("📤 ${String.format("%.1f", item.uploadSpeed)}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Mbps", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Column {
+                        Text("⏱️ ${item.pingMs}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("ms", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
