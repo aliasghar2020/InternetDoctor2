@@ -3,6 +3,7 @@ package com.ali.internetdoctor2.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -15,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.data.HistoryItem
+import com.ali.internetdoctor2.ui.components.SkeletonCard
+import com.ali.internetdoctor2.ui.components.SkeletonList
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
@@ -25,6 +28,13 @@ import java.util.*
 fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
     val history by viewModel.history.collectAsState()
     var showClearDialog by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    // ✅ ✅ ✅ شبیه‌سازی لود اولیه برای نمایش Skeleton
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(800)
+        isLoading = false
+    }
 
     Scaffold(
         topBar = {
@@ -51,7 +61,19 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
             )
         }
     ) { paddingValues ->
-        if (history.isEmpty()) {
+        // ✅ ✅ ✅ Skeleton Loading هنگام لود اولیه
+        if (isLoading) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SkeletonCard(height = 80.dp)
+                SkeletonList(itemCount = 5, itemHeight = 90.dp)
+            }
+        } else if (history.isEmpty()) {
             // ✅ حالت خالی
             Box(
                 modifier = Modifier
@@ -81,7 +103,7 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
         } else {
-            // ✅ ✅ ✅ LazyColumn به جای Column + verticalScroll
+            // ✅ ✅ ✅ LazyColumn با تاریخچه
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -189,7 +211,7 @@ fun HistoryCard(item: HistoryItem) {
         ) {
             Surface(
                 modifier = Modifier.size(48.dp),
-                shape = AppShapes.CardShape,
+                shape = CircleShape,
                 color = if (item.isHealthy) AppColors.Success else AppColors.Error
             ) {
                 Box(contentAlignment = Alignment.Center) {
