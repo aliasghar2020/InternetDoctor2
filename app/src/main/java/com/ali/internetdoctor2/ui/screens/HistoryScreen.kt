@@ -7,8 +7,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,142 +31,142 @@ fun HistoryScreen(viewModel: MainViewModel, navController: NavController) {
     val history by viewModel.history.collectAsState()
     var showClearDialog by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
-    val scope = rememberCoroutineScope()
-    
-    val pullRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         delay(800)
         isLoading = false
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pullToRefresh(
-                isRefreshing = isRefreshing,
-                state = pullRefreshState,
-                onRefresh = {
-                    scope.launch {
-                        isRefreshing = true
-                        delay(1000)
-                        isRefreshing = false
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.History, null, tint = AppColors.Primary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("تاریخچه تست‌ها", fontWeight = FontWeight.Bold)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.ArrowBack, "بازگشت")
+                    }
+                },
+                actions = {
+                    // ✅ دکمه رفرش
+                    IconButton(onClick = {
+                        scope.launch {
+                            isRefreshing = true
+                            delay(500)
+                            isRefreshing = false
+                        }
+                    }) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = AppColors.Primary
+                            )
+                        } else {
+                            Icon(Icons.Default.Refresh, "رفرش")
+                        }
+                    }
+                    if (history.isNotEmpty()) {
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(Icons.Default.Delete, "پاک کردن تاریخچه")
+                        }
                     }
                 }
             )
-    ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.History, null, tint = AppColors.Primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text("تاریخچه تست‌ها", fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(Icons.Default.ArrowBack, "بازگشت")
-                        }
-                    },
-                    actions = {
-                        if (history.isNotEmpty()) {
-                            IconButton(onClick = { showClearDialog = true }) {
-                                Icon(Icons.Default.Delete, "پاک کردن تاریخچه")
-                            }
-                        }
-                    }
-                )
+        }
+    ) { paddingValues ->
+        if (isLoading) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SkeletonCard(height = 80.dp)
+                SkeletonList(itemCount = 5, itemHeight = 90.dp)
             }
-        ) { paddingValues ->
-            if (isLoading) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SkeletonCard(height = 80.dp)
-                    SkeletonList(itemCount = 5, itemHeight = 90.dp)
+        } else if (history.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Default.History,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        modifier = Modifier.size(80.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "هنوز تستی انجام نداده‌اید",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "اولین تست سرعت خود را انجام دهید",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            } else if (history.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.Default.History,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                            modifier = Modifier.size(80.dp)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 16.dp)
+            ) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
                         )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            "هنوز تستی انجام نداده‌اید",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "اولین تست سرعت خود را انجام دهید",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp)
-                ) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = AppShapes.CardShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    null,
-                                    tint = AppColors.Primary,
-                                    modifier = Modifier.size(24.dp)
+                            Icon(
+                                Icons.Default.Info,
+                                null,
+                                tint = AppColors.Primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "تعداد کل تست‌ها: ${history.size}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
                                 )
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        "تعداد کل تست‌ها: ${history.size}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        "میانگین سرعت: ${String.format("%.1f", history.map { it.downloadSpeed }.average())} Mbps",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    "میانگین سرعت: ${String.format("%.1f", history.map { it.downloadSpeed }.average())} Mbps",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
+                }
 
-                    items(history.sortedByDescending { it.timestamp }) { item ->
-                        HistoryCard(item = item)
-                    }
+                items(history.sortedByDescending { it.timestamp }) { item ->
+                    HistoryCard(item = item)
                 }
             }
         }
