@@ -3,9 +3,11 @@ package com.ali.internetdoctor2.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import androidx.navigation.NavController
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.utils.Achievement
 import com.ali.internetdoctor2.utils.AchievementManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +30,10 @@ fun AchievementsScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
     var achievements by remember { mutableStateOf<List<Achievement>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    
+    // ✅ ✅ ✅ Pull to Refresh
+    val pullRefreshState = rememberPullToRefreshState()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -35,78 +42,93 @@ fun AchievementsScreen(navController: NavController) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.EmojiEvents, null, tint = AppColors.Warning)
-                        Spacer(Modifier.width(8.dp))
-                        Text("دستاوردها", fontWeight = FontWeight.Bold)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, "بازگشت")
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pullToRefresh(
+                isRefreshing = isRefreshing,
+                state = pullRefreshState,
+                onRefresh = {
+                    scope.launch {
+                        isRefreshing = true
+                        achievements = AchievementManager.getAchievements(context)
+                        delay(500)
+                        isRefreshing = false
                     }
                 }
             )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // هدر
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = AppShapes.CardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = AppColors.Warning.copy(alpha = 0.1f)
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.EmojiEvents, null, tint = AppColors.Warning)
+                            Spacer(Modifier.width(8.dp))
+                            Text("دستاوردها", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(Icons.Default.ArrowBack, "بازگشت")
+                        }
+                    }
                 )
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        "🏆 دستاوردهای شما",
-                        color = AppColors.Warning,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    val unlocked = achievements.count { it.unlocked }
-                    Text(
-                        "$unlocked از ${achievements.size} باز شده",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(
-                        progress = if (achievements.isNotEmpty()) unlocked.toFloat() / achievements.size else 0f,
-                        modifier = Modifier.fillMaxWidth().height(10.dp),
-                        color = AppColors.Warning,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                }
             }
-
-            if (isLoading) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(200.dp),
-                    contentAlignment = Alignment.Center
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.CardShape,
+                    colors = CardDefaults.cardColors(
+                        containerColor = AppColors.Warning.copy(alpha = 0.1f)
+                    )
                 ) {
-                    CircularProgressIndicator()
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            "🏆 دستاوردهای شما",
+                            color = AppColors.Warning,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val unlocked = achievements.count { it.unlocked }
+                        Text(
+                            "$unlocked از ${achievements.size} باز شده",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = if (achievements.isNotEmpty()) unlocked.toFloat() / achievements.size else 0f,
+                            modifier = Modifier.fillMaxWidth().height(10.dp),
+                            color = AppColors.Warning,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
                 }
-            } else {
-                // ✅ ✅ ✅ LazyColumn به جای Column + verticalScroll
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    itemsIndexed(achievements) { index, achievement ->
-                        AchievementCard(achievement = achievement)
+
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        itemsIndexed(achievements) { index, achievement ->
+                            AchievementCard(achievement = achievement)
+                        }
                     }
                 }
             }
@@ -135,7 +157,7 @@ fun AchievementCard(achievement: Achievement) {
             ) {
                 Surface(
                     modifier = Modifier.size(56.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
+                    shape = CircleShape,
                     color = if (achievement.unlocked)
                         AppColors.Success.copy(alpha = 0.2f)
                     else
