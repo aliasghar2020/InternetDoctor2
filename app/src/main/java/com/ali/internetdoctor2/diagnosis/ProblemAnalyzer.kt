@@ -26,8 +26,7 @@ class ProblemAnalyzer(private val context: Context) {
                 isHealthy = false,
                 message = "⚠️ تعداد تست‌ها زیاد است. لطفاً ${status.windowResetMs / 1000} ثانیه صبر کنید",
                 quality = null,
-                timestamp = System.currentTimeMillis(),
-                recommendations = listOf("کمی صبر کنید و دوباره تست کنید")
+                timestamp = System.currentTimeMillis()
             )
         }
         
@@ -39,12 +38,7 @@ class ProblemAnalyzer(private val context: Context) {
                     isHealthy = false,
                     message = "❌ اتصال اینترنت برقرار نیست",
                     quality = null,
-                    timestamp = System.currentTimeMillis(),
-                    recommendations = listOf(
-                        "WiFi یا داده موبایل را بررسی کنید",
-                        "مودم را ریستارت کنید",
-                        "حالت پرواز را خاموش/روشن کنید"
-                    )
+                    timestamp = System.currentTimeMillis()
                 )
             }
             
@@ -60,17 +54,10 @@ class ProblemAnalyzer(private val context: Context) {
             // ✅ تعیین سلامت
             val isHealthy = pingMs < 100 && downloadSpeed > 1.0 && packetLoss < 5.0
             
-            // ✅ توصیه‌ها
-            val recommendations = mutableListOf<String>()
-            if (pingMs >= 100) recommendations.add("پینگ بالا است - سرور نزدیک‌تر انتخاب کنید")
-            if (downloadSpeed < 1.0) recommendations.add("سرعت دانلود پایین است - با ISP تماس بگیرید")
-            if (packetLoss >= 5.0) recommendations.add("افت بسته بالا است - کابل شبکه را بررسی کنید")
-            if (recommendations.isEmpty()) recommendations.add("اینترنت شما در وضعیت خوبی است")
-            
             val quality = NetworkQuality(
                 pingMs = pingMs,
                 downloadSpeedMbps = downloadSpeed,
-                uploadSpeedMbps = downloadSpeed * 0.3,  // تخمین
+                uploadSpeedMbps = downloadSpeed * 0.3,
                 packetLossPercent = packetLoss,
                 jitterMs = (pingMs * 0.1).toLong(),
                 signalStrengthDbm = getSignalStrength()
@@ -80,16 +67,14 @@ class ProblemAnalyzer(private val context: Context) {
                 isHealthy = isHealthy,
                 message = if (isHealthy) "✅ اینترنت سالم است" else "⚠️ مشکلاتی detected شد",
                 quality = quality,
-                timestamp = System.currentTimeMillis(),
-                recommendations = recommendations
+                timestamp = System.currentTimeMillis()
             )
         } catch (e: Exception) {
             DiagnosisResult(
                 isHealthy = false,
                 message = "❌ خطا در آنالیز: ${e.message}",
                 quality = null,
-                timestamp = System.currentTimeMillis(),
-                recommendations = listOf("دوباره تلاش کنید", "اتصال اینترنت را بررسی کنید")
+                timestamp = System.currentTimeMillis()
             )
         }
     }
@@ -110,12 +95,14 @@ class ProblemAnalyzer(private val context: Context) {
     }
     
     /**
-     * ✅ تست پینگ با Rate Limiting
+     * ✅ تست پینگ
      */
     private suspend fun testPing(server: TestServer): Long {
         return try {
             val startTime = System.currentTimeMillis()
-            val address = InetAddress.getByName(server.url.removePrefix("https://").removePrefix("http://").split("/").first())
+            val address = InetAddress.getByName(
+                server.url.removePrefix("https://").removePrefix("http://").split("/").first()
+            )
             val reachable = address.isReachable(3000)
             val endTime = System.currentTimeMillis()
             
@@ -145,7 +132,7 @@ class ProblemAnalyzer(private val context: Context) {
             
             while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                 totalBytes += bytesRead
-                if (totalBytes >= 500_000) break  // 500KB کافی است
+                if (totalBytes >= 500_000) break
                 if (System.currentTimeMillis() - startTime > 10000) break
             }
             
@@ -165,11 +152,13 @@ class ProblemAnalyzer(private val context: Context) {
     private suspend fun testPacketLoss(server: TestServer): Double {
         return try {
             var success = 0
-            var total = 5
+            val total = 5
             
             for (i in 1..total) {
                 try {
-                    val address = InetAddress.getByName(server.url.removePrefix("https://").removePrefix("http://").split("/").first())
+                    val address = InetAddress.getByName(
+                        server.url.removePrefix("https://").removePrefix("http://").split("/").first()
+                    )
                     if (address.isReachable(2000)) success++
                 } catch (e: Exception) {
                     // ادامه
