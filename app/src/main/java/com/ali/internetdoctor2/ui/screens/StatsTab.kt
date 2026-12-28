@@ -53,7 +53,7 @@ fun StatsTab(viewModel: MainViewModel, navController: NavController) {
                 Surface(
                     modifier = Modifier.size(56.dp),
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.25)
+                    color = Color.White.copy(alpha = 0.25f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
