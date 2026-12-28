@@ -78,7 +78,7 @@ dependencies {
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.0.0")
     
-    // ✅ ✅ ✅ WorkManager (برای تست خودکار بهینه)
+    // ✅ ✅ ✅ WorkManager - این خط را حتماً اضافه کنید
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     
     // Coroutines
