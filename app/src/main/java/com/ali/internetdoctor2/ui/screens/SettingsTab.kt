@@ -1,5 +1,8 @@
 package com.ali.internetdoctor2.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,16 +13,27 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ali.internetdoctor2.ui.theme.*
+import com.ali.internetdoctor2.utils.ThemeManager
 import com.ali.internetdoctor2.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
+    val context = LocalContext.current
+    val themeMode by viewModel.themeMode.collectAsState()
+    val language by viewModel.language.collectAsState()
+
+    // ✅ ✅ ✅ State برای ModalBottomSheet و Dialog
+    var showThemeSheet by remember { mutableStateOf(false) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -46,9 +60,9 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
         SettingCard(
             icon = Icons.Default.Palette,
             title = "تم برنامه",
-            subtitle = "روشن / تاریک / سیستم",
+            subtitle = getThemeLabel(themeMode),
             color = AppColors.Purple,
-            onClick = { navController.navigate("settings") }
+            onClick = { showThemeSheet = true }  // ✅ باز کردن BottomSheet
         )
 
         // ✅ بخش عمومی
@@ -57,9 +71,9 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
         SettingCard(
             icon = Icons.Default.Language,
             title = "زبان",
-            subtitle = "فارسی / English",
+            subtitle = if (language == "fa") "فارسی" else "English",
             color = AppColors.Teal,
-            onClick = { navController.navigate("settings") }
+            onClick = { showLanguageSheet = true }  // ✅ باز کردن BottomSheet
         )
 
         SettingCard(
@@ -67,7 +81,32 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
             title = "اعلان‌ها",
             subtitle = "مدیریت اعلان‌های برنامه",
             color = AppColors.Warning,
-            onClick = { navController.navigate("settings") }
+            onClick = {
+                // ✅ ✅ ✅ باز کردن تنظیمات نوتیفیکیشن گوشی
+                try {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    try {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    } catch (e2: Exception) { }
+                }
+            }
+        )
+
+        SettingCard(
+            icon = Icons.Default.Bolt,
+            title = "تست خودکار",
+            subtitle = "تست دوره‌ای سرعت اینترنت",
+            color = AppColors.Success,
+            onClick = { navController.navigate("settings") }  // ✅ صفحه تنظیمات کامل
         )
 
         // ✅ بخش اطلاعات
@@ -78,21 +117,28 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
             title = "درباره برنامه",
             subtitle = "نسخه 3.0.0",
             color = AppColors.Primary,
-            onClick = { navController.navigate("settings") }
+            onClick = { showAboutDialog = true }  // ✅ باز کردن Dialog
         )
 
         SettingCard(
             icon = Icons.Default.Share,
             title = "اشتراک‌گذاری",
             subtitle = "معرفی به دوستان",
-            color = AppColors.Success,
+            color = Color(0xFF4CAF50),
             onClick = {
-                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "برنامه دکتر اینترنت را دانلود کنید: https://cafebazaar.ir/app/com.ali.internetdoctor2")
-                }
+                // ✅ ✅ ✅ اشتراک‌گذاری صحیح
                 try {
-                    navController.context.startActivity(android.content.Intent.createChooser(intent, "اشتراک‌گذاری"))
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "🌐 دکتر اینترنت - بهترین ابزار تست سرعت و بهینه‌سازی اینترنت\n" +
+                            "دانلود از کافه‌بازار:\n" +
+                            "https://cafebazaar.ir/app/com.ali.internetdoctor2"
+                        )
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری با:"))
                 } catch (e: Exception) { }
             }
         )
@@ -103,57 +149,224 @@ fun SettingsTab(viewModel: MainViewModel, navController: NavController) {
             subtitle = "نظر خود را ثبت کنید",
             color = Color(0xFFFF9800),
             onClick = {
+                // ✅ ✅ ✅ باز کردن کافه‌بازار
                 try {
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
-                    intent.data = android.net.Uri.parse("https://cafebazaar.ir/app/com.ali.internetdoctor2")
-                    navController.context.startActivity(intent)
-                } catch (e: Exception) { }
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        data = Uri.parse("https://cafebazaar.ir/app/com.ali.internetdoctor2")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            data = Uri.parse("bazaar://details?id=com.ali.internetdoctor2")
+                            setPackage("ir.cafebazaar.pardakht")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    } catch (e2: Exception) { }
+                }
             }
+        )
+
+        SettingCard(
+            icon = Icons.Default.HelpOutline,
+            title = "راهنمای برنامه",
+            subtitle = "آموزش استفاده از قابلیت‌ها",
+            color = AppColors.Pink,
+            onClick = { navController.navigate("guide") }  // ✅ صفحه راهنما
         )
 
         Spacer(Modifier.height(8.dp))
     }
+
+    // ✅ ✅ ✅ BottomSheet تغییر تم
+    if (showThemeSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showThemeSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "🎨 انتخاب تم",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(16.dp))
+                
+                ThemeOptionRow(
+                    icon = Icons.Default.LightMode,
+                    title = "تم روشن",
+                    subtitle = "استفاده از رنگ‌های روشن",
+                    selected = themeMode == ThemeManager.ThemeMode.LIGHT,
+                    onClick = {
+                        viewModel.setTheme(ThemeManager.ThemeMode.LIGHT)
+                        showThemeSheet = false
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                ThemeOptionRow(
+                    icon = Icons.Default.DarkMode,
+                    title = "تم تاریک",
+                    subtitle = "مناسب شب - کاهش خستگی چشم",
+                    selected = themeMode == ThemeManager.ThemeMode.DARK,
+                    onClick = {
+                        viewModel.setTheme(ThemeManager.ThemeMode.DARK)
+                        showThemeSheet = false
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                ThemeOptionRow(
+                    icon = Icons.Default.AutoAwesome,
+                    title = "تم سیستم",
+                    subtitle = "مطابق تنظیمات گوشی",
+                    selected = themeMode == ThemeManager.ThemeMode.SYSTEM,
+                    onClick = {
+                        viewModel.setTheme(ThemeManager.ThemeMode.SYSTEM)
+                        showThemeSheet = false
+                    }
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    // ✅ ✅ ✅ BottomSheet تغییر زبان
+    if (showLanguageSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showLanguageSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "🌐 انتخاب زبان",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(16.dp))
+                
+                ThemeOptionRow(
+                    icon = Icons.Default.Language,
+                    title = "فارسی",
+                    subtitle = "زبان اصلی برنامه",
+                    selected = language == "fa",
+                    onClick = {
+                        viewModel.changeLanguage("fa")
+                        showLanguageSheet = false
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                ThemeOptionRow(
+                    icon = Icons.Default.Language,
+                    title = "English",
+                    subtitle = "International language",
+                    selected = language == "en",
+                    onClick = {
+                        viewModel.changeLanguage("en")
+                        showLanguageSheet = false
+                    }
+                )
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    // ✅ ✅ ✅ Dialog درباره برنامه
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            icon = {
+                Icon(
+                    Icons.Default.Info,
+                    null,
+                    tint = AppColors.Primary,
+                    modifier = Modifier.size(48.dp)
+                )
+            },
+            title = { Text("دکتر اینترنت", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("🌐 دکتر اینترنت", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("نسخه: 3.0.0")
+                    Text("سازنده: Ali")
+                    Text("تعداد قابلیت‌ها: ۲۵+")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "برنامه‌ای کامل برای تست سرعت، تحلیل شبکه، بهینه‌سازی مودم و امنیت اینترنت.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    Text("📧 پشتیبانی: ali.internetdoctor@gmail.com", fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showAboutDialog = false },
+                    shape = AppShapes.ButtonShape
+                ) { Text("باشه") }
+            }
+        )
+    }
 }
 
+// ✅ ✅ ✅ ردیف انتخاب تم/زبان
 @Composable
-fun SettingCard(
+fun ThemeOptionRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
-    color: Color,
+    selected: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(72.dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = AppShapes.CardShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 2.dp
+        color = if (selected) AppColors.Primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = AppShapes.CardShape,
-                color = color.copy(alpha = 0.15f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
-                }
-            }
+            Icon(
+                icon,
+                null,
+                tint = if (selected) AppColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp)
+            )
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    title,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) AppColors.Primary else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    subtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Icon(
-                Icons.Default.ChevronRight,
-                null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
+            if (selected) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    null,
+                    tint = AppColors.Success,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
+    }
+}
+
+private fun getThemeLabel(mode: ThemeManager.ThemeMode): String {
+    return when (mode) {
+        ThemeManager.ThemeMode.LIGHT -> "روشن ☀️"
+        ThemeManager.ThemeMode.DARK -> "تاریک 🌙"
+        ThemeManager.ThemeMode.SYSTEM -> "سیستم 🔄"
     }
 }
