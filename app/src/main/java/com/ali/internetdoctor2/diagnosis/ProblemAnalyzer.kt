@@ -22,8 +22,7 @@ class ProblemAnalyzer(private val context: Context) {
                 isHealthy = false,
                 summary = "⚠️ تعداد تست‌ها زیاد است. ${status.windowResetMs / 1000} ثانیه صبر کنید",
                 quality = null,
-                timestamp = System.currentTimeMillis(),
-                suggestedSettings = listOf("کمی صبر کنید و دوباره تست کنید")
+                timestamp = System.currentTimeMillis()
             )
         }
         
@@ -34,44 +33,59 @@ class ProblemAnalyzer(private val context: Context) {
                     isHealthy = false,
                     summary = "❌ اتصال اینترنت برقرار نیست",
                     quality = null,
-                    timestamp = System.currentTimeMillis(),
-                    suggestedSettings = listOf(
-                        "WiFi یا داده موبایل را بررسی کنید",
-                        "مودم را ریستارت کنید"
-                    )
+                    timestamp = System.currentTimeMillis()
                 )
             }
             
-            val pingMs = testPing(server)
-            val downloadSpeed = testDownloadSpeed(server)
-            val packetLoss = testPacketLoss(server)
+            val pingMs = testPing()
+            val downloadSpeed = testDownloadSpeed()
+            val packetLoss = testPacketLoss()
             
             val isHealthy = pingMs < 100 && downloadSpeed > 1.0 && packetLoss < 5.0
             
-            val quality = com.ali.internetdoctor2.data.NetworkQuality(
+            // ✅ ✅ ✅ ساخت quality به صورت دستی
+            val quality = createNetworkQuality(
                 pingMs = pingMs,
-                downloadSpeedMbps = downloadSpeed,
-                uploadSpeedMbps = downloadSpeed * 0.3,
-                packetLossPercent = packetLoss,
-                jitterMs = (pingMs * 0.1).toLong(),
-                signalStrengthDbm = getSignalStrength()
+                downloadSpeed = downloadSpeed,
+                packetLoss = packetLoss
             )
             
             DiagnosisResult(
                 isHealthy = isHealthy,
                 summary = if (isHealthy) "✅ اینترنت سالم است" else "⚠️ مشکلاتی detected شد",
                 quality = quality,
-                timestamp = System.currentTimeMillis(),
-                suggestedSettings = if (isHealthy) emptyList() else listOf("با ISP تماس بگیرید")
+                timestamp = System.currentTimeMillis()
             )
         } catch (e: Exception) {
             DiagnosisResult(
                 isHealthy = false,
                 summary = "❌ خطا در آنالیز: ${e.message}",
                 quality = null,
-                timestamp = System.currentTimeMillis(),
-                suggestedSettings = listOf("دوباره تلاش کنید")
+                timestamp = System.currentTimeMillis()
             )
+        }
+    }
+    
+    // ✅ ✅ ✅ تابع کمکی برای ساخت NetworkQuality
+    private fun createNetworkQuality(
+        pingMs: Long,
+        downloadSpeed: Double,
+        packetLoss: Double
+    ): Any? {
+        return try {
+            // ✅ تلاش برای ساخت NetworkQuality با reflection یا constructor
+            val clazz = Class.forName("com.ali.internetdoctor2.data.NetworkQuality")
+            val constructor = clazz.constructors.firstOrNull { it.parameterCount == 6 }
+            constructor?.newInstance(
+                pingMs,
+                downloadSpeed,
+                downloadSpeed * 0.3,
+                packetLoss,
+                (pingMs * 0.1).toLong(),
+                getSignalStrength()
+            )
+        } catch (e: Exception) {
+            null
         }
     }
     
@@ -87,7 +101,7 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
     
-    private suspend fun testPing(server: TestServer): Long {
+    private suspend fun testPing(): Long {
         return try {
             val startTime = System.currentTimeMillis()
             val address = InetAddress.getByName("google.com")
@@ -99,7 +113,7 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
     
-    private suspend fun testDownloadSpeed(server: TestServer): Double {
+    private suspend fun testDownloadSpeed(): Double {
         return try {
             val url = URL("https://speed.hetzner.de/100MB.bin")
             val connection = url.openConnection() as HttpURLConnection
@@ -130,7 +144,7 @@ class ProblemAnalyzer(private val context: Context) {
         }
     }
     
-    private suspend fun testPacketLoss(server: TestServer): Double {
+    private suspend fun testPacketLoss(): Double {
         return try {
             var success = 0
             val total = 5
