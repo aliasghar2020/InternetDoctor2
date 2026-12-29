@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.ali.internetdoctor2.data.DiagnosisResult
+import com.ali.internetdoctor2.data.LineQuality
 import com.ali.internetdoctor2.data.TestServer
 import com.ali.internetdoctor2.utils.NetworkRequestManager
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ class ProblemAnalyzer(private val context: Context) {
                 isHealthy = false,
                 summary = "⚠️ تعداد تست زیاد است. ${status.windowResetMs / 1000} ثانیه صبر کنید",
                 quality = null,
+                suggestedSettings = null,
                 timestamp = System.currentTimeMillis()
             )
         }
@@ -32,6 +34,7 @@ class ProblemAnalyzer(private val context: Context) {
                     isHealthy = false,
                     summary = "❌ اتصال اینترنت برقرار نیست",
                     quality = null,
+                    suggestedSettings = null,
                     timestamp = System.currentTimeMillis()
                 )
             }
@@ -39,12 +42,35 @@ class ProblemAnalyzer(private val context: Context) {
             val pingMs = testPing()
             val downloadSpeed = testDownloadSpeed()
             val packetLoss = testPacketLoss()
+            val signalStrength = getSignalStrength()
+            val jitterMs = (pingMs * 0.1).toLong()
             val isHealthy = pingMs < 100 && downloadSpeed > 1.0 && packetLoss < 5.0
+            
+            // ✅ ساخت LineQuality (نه NetworkQuality)
+            val quality = LineQuality(
+                pingMs = pingMs,
+                downloadSpeedMbps = downloadSpeed,
+                uploadSpeedMbps = downloadSpeed * 0.3,
+                packetLossPercent = packetLoss,
+                signalStrengthDbm = signalStrength,
+                jitterMs = jitterMs
+            )
+            
+            // ✅ ساخت ModemSettings (نه List<String>)
+            val suggestedSettings = if (!isHealthy) {
+                com.ali.internetdoctor2.data.ModemSettings(
+                    channel = 6,
+                    channelWidth = "20MHz",
+                    mimoMode = "Auto",
+                    wirelessMode = "802.11n"
+                )
+            } else null
             
             DiagnosisResult(
                 isHealthy = isHealthy,
-                summary = if (isHealthy) "✅ اینترنت سالم است" else "⚠️ مشکلاتی detected شد",
-                quality = null,
+                summary = if (isHealthy) "✅ اینترنت سالم است" else "⚠️ مشکلاتی شناسایی شد",
+                quality = quality,
+                suggestedSettings = suggestedSettings,
                 timestamp = System.currentTimeMillis()
             )
         } catch (e: Exception) {
@@ -52,6 +78,7 @@ class ProblemAnalyzer(private val context: Context) {
                 isHealthy = false,
                 summary = "❌ خطا: ${e.message}",
                 quality = null,
+                suggestedSettings = null,
                 timestamp = System.currentTimeMillis()
             )
         }
@@ -106,5 +133,12 @@ class ProblemAnalyzer(private val context: Context) {
             }
             ((5 - success).toDouble() / 5) * 100
         } catch (e: Exception) { 100.0 }
+    }
+    
+    private fun getSignalStrength(): Int {
+        return try {
+            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            wifiManager?.connectionInfo?.rssi ?: 0
+        } catch (e: Exception) { 0 }
     }
 }
