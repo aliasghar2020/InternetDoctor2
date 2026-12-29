@@ -221,12 +221,14 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         }
                         
                         Spacer(Modifier.height(8.dp))
+                        // ✅ ✅ ✅ اضافه کردن else برای exhaustiveness
                         Text(
                             when (natType) {
                                 NATType.OPEN -> "✅ NAT باز - مناسب برای بازی و P2P"
                                 NATType.MODERATE -> "⚠️ NAT متوسط - اکثر برنامه‌ها کار می‌کنند"
                                 NATType.STRICT -> "❌ NAT بسته - محدودیت در بازی و P2P"
                                 NATType.UNKNOWN -> "❓ نوع NAT نامشخص"
+                                else -> "❓ وضعیت نامشخص"  // ✅ ✅ ✅ اضافه شد
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
