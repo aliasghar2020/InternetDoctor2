@@ -1,5 +1,6 @@
 package com.ali.internetdoctor2.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
@@ -28,7 +29,6 @@ class InternetDoctorWidget : AppWidgetProvider() {
     ) {
         val views = RemoteViews(context.packageName, R.layout.widget_internet_doctor)
         
-        // ✅ ✅ ✅ دریافت IP Info با safe call
         val ipInfoManager = IpInfoManager(context)
         val ipInfo = ipInfoManager.getCachedIpInfo()
         
@@ -38,7 +38,6 @@ class InternetDoctorWidget : AppWidgetProvider() {
         views.setTextViewText(R.id.widget_ip_text, ipText)
         views.setTextViewText(R.id.widget_isp_text, "ISP: $ispText")
         
-        // ✅ کلیک روی widget برای باز کردن برنامه
         val intent = Intent(context, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             context, 0, intent,
