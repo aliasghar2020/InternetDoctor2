@@ -14,9 +14,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.ali.internetdoctor2.network.AdvancedNetworkInfo
-import com.ali.internetdoctor2.network.DNSLeakResult
-import com.ali.internetdoctor2.network.ISPInfo
 import com.ali.internetdoctor2.network.NATType
 import com.ali.internetdoctor2.ui.theme.*
 import com.ali.internetdoctor2.viewmodel.MainViewModel
@@ -60,7 +57,7 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ✅ دکمه اجرای تست‌ها
+            // دکمه اجرای تست‌ها
             Button(
                 onClick = {
                     scope.launch {
@@ -83,7 +80,7 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ بخش IP Info (اصلاح شده)
+            // بخش IP Info
             if (ipInfo != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -94,17 +91,31 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("🌐 اطلاعات IP", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(12.dp))
                         
-                        // ✅ استفاده از فیلدهای درست IpInfo
-                        InfoRow("IP آدرس", ipInfo?.ip ?: "نامشخص")
-                        InfoRow("شهر", ipInfo?.city ?: "نامشخص")
-                        InfoRow("کشور", ipInfo?.country ?: "نامشخص")
-                        InfoRow("ISP", ipInfo?.org ?: "نامشخص")
-                        InfoRow("Timezone", ipInfo?.timezone ?: "نامشخص")
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("IP آدرس", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipInfo?.ip ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("شهر", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipInfo?.city ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("کشور", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipInfo?.country ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("ISP", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipInfo?.org ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Timezone", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ipInfo?.timezone ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
 
-            // ✅ ✅ ✅ بخش ISP Info (اصلاح شده)
+            // بخش ISP Info
             if (ispInfo != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -115,14 +126,23 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("📡 اطلاعات ISP", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(12.dp))
                         
-                        InfoRow("نام", ispInfo?.name ?: "نامشخص")
-                        InfoRow("نوع", ispInfo?.type ?: "نامشخص")
-                        InfoRow("ASN", ispInfo?.asn ?: "نامشخص")
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("نام", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ispInfo?.name ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("نوع", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ispInfo?.type ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("ASN", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ispInfo?.asn ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
 
-            // ✅ ✅ ✅ بخش نتیجه Diagnosis (اصلاح شده - summary به جای message)
+            // بخش نتیجه Diagnosis
             if (diagnosisResult != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -138,7 +158,6 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("🔍 نتیجه آنالیز", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(12.dp))
                         
-                        // ✅ ✅ ✅ استفاده از summary به جای message
                         Text(
                             diagnosisResult?.summary ?: "نتیجه‌ای موجود نیست",
                             fontSize = 14.sp,
@@ -148,16 +167,28 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         if (diagnosisResult?.quality != null) {
                             Spacer(Modifier.height(8.dp))
                             val q = diagnosisResult!!.quality!!
-                            InfoRow("پینگ", "${q.pingMs} ms")
-                            InfoRow("دانلود", "${String.format("%.2f", q.downloadSpeedMbps)} Mbps")
-                            InfoRow("آپلود", "${String.format("%.2f", q.uploadSpeedMbps)} Mbps")
-                            InfoRow("افت بسته", "${String.format("%.1f", q.packetLossPercent)}%")
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("پینگ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${q.pingMs} ms", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("دانلود", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${String.format("%.2f", q.downloadSpeedMbps)} Mbps", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("آپلود", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${String.format("%.2f", q.uploadSpeedMbps)} Mbps", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("افت بسته", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${String.format("%.1f", q.packetLossPercent)}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
 
-            // ✅ ✅ ✅ بخش IPv6
+            // بخش IPv6
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = AppShapes.CardShape,
@@ -166,14 +197,14 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("🌍 وضعیت IPv6", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(Modifier.height(12.dp))
-                    InfoRow(
-                        "پشتیبانی",
-                        if (hasIPv6) "✅ بله" else "❌ خیر"
-                    )
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("پشتیبانی", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (hasIPv6) "✅ بله" else "❌ خیر", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
-            // ✅ ✅ ✅ بخش NAT Type (اصلاح شده - name به جای type)
+            // بخش NAT Type
             if (natType != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -184,8 +215,10 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("🔒 نوع NAT", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(12.dp))
                         
-                        // ✅ ✅ ✅ استفاده از name به جای type
-                        InfoRow("نوع NAT", natType?.name ?: "نامشخص")
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("نوع NAT", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(natType?.name ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
                         
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -194,7 +227,6 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                                 NATType.MODERATE -> "⚠️ NAT متوسط - اکثر برنامه‌ها کار می‌کنند"
                                 NATType.STRICT -> "❌ NAT بسته - محدودیت در بازی و P2P"
                                 NATType.UNKNOWN -> "❓ نوع NAT نامشخص"
-                                else -> "نامشخص"
                             },
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -203,7 +235,7 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
-            // ✅ ✅ ✅ بخش DNS Leak (اصلاح شده - details به جای description)
+            // بخش DNS Leak
             if (dnsLeakResult != null) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -219,14 +251,16 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("🛡️ تست DNS Leak", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(12.dp))
                         
-                        InfoRow(
-                            "وضعیت",
-                            if (dnsLeakResult?.isLeaking == false) "✅ امن" else "⚠️ نشت DNS"
-                        )
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("وضعیت", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (dnsLeakResult?.isLeaking == false) "✅ امن" else "⚠️ نشت DNS",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         
                         Spacer(Modifier.height(8.dp))
-                        
-                        // ✅ ✅ ✅ استفاده از details به جای description
                         Text(
                             dnsLeakResult?.details ?: "جزئیاتی موجود نیست",
                             fontSize = 13.sp,
@@ -246,16 +280,5 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
 
             Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-@Composable
-fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
