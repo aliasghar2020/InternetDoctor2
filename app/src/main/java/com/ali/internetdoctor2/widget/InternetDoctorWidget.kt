@@ -27,16 +27,16 @@ class InternetDoctorWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int
     ) {
-        val views = RemoteViews(context.packageName, R.layout.widget_internet_doctor)
+        // استفاده از layout ساده موجود
+        val views = RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
         
         val ipInfoManager = IpInfoManager(context)
         val ipInfo = ipInfoManager.getCachedIpInfo()
         
-        val ipText = ipInfo?.ip ?: "در حال بارگذاری..."
-        val ispText = ipInfo?.org ?: "نامشخص"
+        val ipText = "IP: ${ipInfo?.ip ?: "در حال بارگذاری..."}"
         
-        views.setTextViewText(R.id.widget_ip_text, ipText)
-        views.setTextViewText(R.id.widget_isp_text, "ISP: $ispText")
+        // فقط از TextView موجود استفاده می‌کنیم
+        views.setTextViewText(android.R.id.text1, ipText)
         
         val intent = Intent(context, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -46,7 +46,7 @@ class InternetDoctorWidget : AppWidgetProvider() {
             else
                 PendingIntent.FLAG_UPDATE_CURRENT
         )
-        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+        views.setOnClickPendingIntent(android.R.id.text1, pendingIntent)
         
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
