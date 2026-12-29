@@ -48,7 +48,7 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ✅ ✅ ✅ استفاده از org به جای isp
+            // کارت ISP فعلی
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = AppShapes.CardShape,
@@ -58,7 +58,6 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                     Text("📡 ISP فعلی شما", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = AppColors.Primary)
                     Spacer(Modifier.height(12.dp))
                     
-                    // ✅ ✅ ✅ استفاده از org به جای isp
                     Text(
                         ipInfo?.org ?: "نامشخص",
                         fontSize = 18.sp,
@@ -74,7 +73,7 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                 }
             }
 
-            // ✅ اطلاعات بیشتر
+            // اطلاعات بیشتر
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = AppShapes.CardShape,
@@ -84,14 +83,26 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
                     Text("📊 جزئیات ISP", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(Modifier.height(12.dp))
                     
-                    InfoRow("نام ISP", ipInfo?.org ?: "نامشخص")
-                    InfoRow("شهر", ipInfo?.city ?: "نامشخص")
-                    InfoRow("کشور", ipInfo?.country ?: "نامشخص")
-                    InfoRow("Timezone", ipInfo?.timezone ?: "نامشخص")
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("نام ISP", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ipInfo?.org ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("شهر", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ipInfo?.city ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("کشور", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ipInfo?.country ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Timezone", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ipInfo?.timezone ?: "نامشخص", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
-            // ✅ راهنما
+            // راهنما
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = AppShapes.CardShape,
@@ -112,16 +123,5 @@ fun IspComparisonScreen(viewModel: MainViewModel, navController: NavController) 
 
             Spacer(Modifier.height(8.dp))
         }
-    }
-}
-
-@Composable
-fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
     }
 }
