@@ -100,6 +100,7 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                 }
             }
 
+            // ✅ نمایش LineQuality (نه NetworkQuality)
             if (diagnosisResult != null) {
                 Card(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardShape,
                     colors = CardDefaults.cardColors(
@@ -109,6 +110,32 @@ fun AdvancedScreen(viewModel: MainViewModel, navController: NavController) {
                         Text("🔍 نتیجه آنالیز", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(diagnosisResult?.summary ?: "نتیجه‌ای موجود نیست", fontSize = 14.sp)
+                        
+                        // ✅ نمایش فیلدهای LineQuality
+                        if (diagnosisResult?.quality != null) {
+                            Spacer(Modifier.height(8.dp))
+                            val q = diagnosisResult!!.quality!!
+                            Text("📊 جزئیات کیفیت:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text("• پینگ: ${q.pingMs} ms", fontSize = 13.sp)
+                            Text("• دانلود: ${String.format("%.2f", q.downloadSpeedMbps)} Mbps", fontSize = 13.sp)
+                            Text("• آپلود: ${String.format("%.2f", q.uploadSpeedMbps)} Mbps", fontSize = 13.sp)
+                            Text("• افت بسته: ${String.format("%.1f", q.packetLossPercent)}%", fontSize = 13.sp)
+                            Text("• جیتر: ${q.jitterMs} ms", fontSize = 13.sp)
+                            Text("• قدرت سیگنال: ${q.signalStrengthDbm} dBm", fontSize = 13.sp)
+                        }
+                        
+                        // ✅ نمایش ModemSettings
+                        if (diagnosisResult?.suggestedSettings != null) {
+                            Spacer(Modifier.height(8.dp))
+                            val s = diagnosisResult!!.suggestedSettings!!
+                            Text("⚙️ تنظیمات پیشنهادی مودم:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Spacer(Modifier.height(4.dp))
+                            Text("• کانال: ${s.channel}", fontSize = 13.sp)
+                            Text("• پهنای کانال: ${s.channelWidth}", fontSize = 13.sp)
+                            Text("• MIMO: ${s.mimoMode}", fontSize = 13.sp)
+                            Text("• حالت وایرلس: ${s.wirelessMode}", fontSize = 13.sp)
+                        }
                     }
                 }
             }
